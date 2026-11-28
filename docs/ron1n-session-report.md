@@ -10,9 +10,10 @@ Nothing was pushed. All commits are local on `main`.
 | `a20a49e` | (prior work, committed this session) | Home restyle matching the sapphire reference |
 | `9769f6e` | (prior work, committed this session) | Activity: archive instead of delete, block-explorer links |
 | `777809b` | Step 2 | Send/Receive code-path verification (`docs/send-receive-check.md`) |
+| `6a6fc0e` | Step 3 + Step 4 (plan) | Gate results G1-G8 (all pass), `docs/swap-plan.md`, this report |
+| `dfa1e68` | Step 4 (build, approved) | Swap MVP — ERC-20-to-ERC-20 via Uniswap V3; also fixes a nav regression (`navigate('Shogun', {...})`) found in `SyndicateScreen.tsx` while touching the file |
 
-Step 0 (baseline) and Step 3 (gates) produced no code changes, so no
-commit of their own — their findings are in this report. Step 1
+Step 0 (baseline) and Step 3 (gates) produced no code changes beyond this report, so no separate commit for either — their findings are documented here. Step 1
 ("price-sheet rules R6-R27") was confirmed not applicable to this repo
 and skipped, per your answer. Step 4 (Swap) plan doc below is uncommitted
 pending your approval — will commit once you confirm.
@@ -86,20 +87,39 @@ Everything else in the inventory (quick actions, hero balance/body copy,
 asset list fields, sync status card, security strip, Syndicate's 4h-only
 timeframe) still matches current code exactly.
 
-## Swap status: **planned, not started**
+## Swap status: **built (ERC-20-to-ERC-20 MVP), not yet tested on-chain**
 
-All eight gates passed, so Step 4 allowed writing the plan
-(`docs/swap-plan.md`) — same-chain EVM only, on-chain quotes via the
-router's own `Quoter` contract, exact-amount approvals, routed through the
-exact same security pipeline Send uses. No Swap code has been written.
-Per the task's own instruction, this plan needs its own explicit approval
-before any implementation begins. One open decision in the plan itself:
-which router/DEX to target (Uniswap V3 is the working default).
+All eight gates passed; you approved `docs/swap-plan.md` as written. Built
+exactly to that plan, with one further scope reduction made during
+implementation: **ERC-20-to-ERC-20 only** (LINK/USDC/USDG on Ethereum
+mainnet) — native ETH as swap input/output needs WETH wrap/unwrap handling
+that wasn't designed in the plan, so it's excluded rather than guessed at.
+Router/quoter addresses and ABI struct shapes were verified live against
+Uniswap's own documentation and GitHub source (not from memory), matching
+the trust-boundary standard this repo already uses for ERC-20 token
+metadata. Routes through the identical Send security pipeline: policy
+gate, Rotate Before Send, two independent biometric authorizations
+(sign + broadcast) per on-chain step. Approve and Swap are always two
+separate, individually-confirmed transactions — never auto-chained.
+
+`tsc --noEmit` is clean and a live device reload shows the JS bundle
+loading with no runtime errors. **No actual swap has been executed
+end-to-end** — no testnet/mainnet funds were available in this
+environment to exercise it. This is new, fund-moving contract-interaction
+code; a real on-chain test (ideally testnet first) is strongly recommended
+before relying on it.
+
+A nav regression was also found and fixed while touching this code:
+`SyndicateScreen.tsx`'s `openSend`/`openWallet`/`openAssetProtection`
+still used pre-merge nested-navigator syntax that silently stopped
+resolving after the Syndicate/Shogun/Security bar merge — these are now
+flat route names, consistent with the rest of the app post-merge.
 
 ## Remaining items, priority order
 
-1. **Approve or amend `docs/swap-plan.md`** — the one thing currently
-   blocking any Swap code.
+1. **Exercise Swap on-chain** (testnet first) — approve, then swap,
+   confirming both authorization prompts and the resulting token balances.
+   Nothing here has moved real funds yet.
 2. **De-duplicate the Send execution path** — either make `SendScreen.tsx`
    call `OutboundSecurityOrchestrator`/`UnifiedOutboundSendService`
    directly, or remove/relabel those classes if they're genuinely meant to
@@ -111,6 +131,8 @@ which router/DEX to target (Uniswap V3 is the working default).
 4. **Optional hardening**: add a busy/in-flight disabled state to the
    Send confirm button (closes the G6 UI-layer gap noted above, even
    though the broadcast-layer dedupe already prevents real double-spend).
+5. **Native ETH swap support** — deferred; needs WETH wrap/unwrap design
+   before it can be added safely.
 5. Refresh `docs/ron1n-label-inventory.md` itself (or retire it) once the
    nav/restyle state is considered final, so it stops reading as a stale
    "before" snapshot being diffed against indefinitely.
