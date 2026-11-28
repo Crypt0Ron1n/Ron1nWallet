@@ -17,6 +17,16 @@ export const ERC20_APPROVE_SELECTOR = ethers.id('approve(address,uint256)').slic
 export const EXACT_INPUT_SINGLE_SELECTOR = ethers
   .id('exactInputSingle((address,address,uint24,address,uint256,uint256,uint160))')
   .slice(0, 10);
+
+// SwapRouter02 inherits these from PeripheryPayments/Multicall - verified
+// against Uniswap's own v3-periphery IPeripheryPayments.sol source
+// (docs/native-eth-swap-plan.md S3/S4). unwrapWETH9 unwraps whatever WETH
+// the router is currently holding (from a prior call in the same
+// multicall) and sends native ETH to `recipient`, reverting if less than
+// `amountMinimum` is available - this is what makes a token-to-ETH swap
+// atomic without a separate unwrap transaction.
+export const UNWRAP_WETH9_SELECTOR = ethers.id('unwrapWETH9(uint256,address)').slice(0, 10);
+export const MULTICALL_SELECTOR = ethers.id('multicall(bytes[])').slice(0, 10);
 const QUOTE_EXACT_INPUT_SINGLE_SELECTOR = ethers
   .id('quoteExactInputSingle((address,address,uint256,uint24,uint160))')
   .slice(0, 10);
@@ -657,6 +667,53 @@ export class EvmProvider extends BaseMockProvider {
     );
 
     return `${EXACT_INPUT_SINGLE_SELECTOR}${encoded.slice(2)}`;
+  }
+
+  /**
+   * Single authoritative unwrapWETH9(uint256,address) calldata encoder -
+   * unwraps whatever WETH the router currently holds and sends native ETH
+   * to `recipient`. Always used as the SECOND call inside a multicall
+   * whose first call is an exactInputSingle routing its output WETH to the
+   * router itself (recipient = router address), never standalone for a
+   * swap leg - see ChainAdapterFactory's EVM_SWAP_EXACT_INPUT_SINGLE
+   * branch. The manual WETH-recovery flow is the one exception: it calls
+   * this alone, without a preceding swap, when the router is NOT the
+   * current WETH holder and the call instead targets WETH9 itself via its
+   * own `withdraw` - see WethRecoveryService, which encodes that
+   * differently (ERC-20-level withdraw, not this router-level call).
+   */
+  static encodeUnwrapWeth9(amountMinimum: bigint, recipient: string): string {
+    if (!ethers.isAddress(recipient)) {
+      throw new Error('Unwrap encoding blocked: invalid recipient address.');
+    }
+
+    if (amountMinimum <= 0n) {
+      throw new Error('Unwrap encoding blocked: amountMinimum must be positive.');
+    }
+
+    const encoded = ethers.AbiCoder.defaultAbiCoder().encode(['uint256', 'address'], [amountMinimum, recipient]);
+    return `${UNWRAP_WETH9_SELECTOR}${encoded.slice(2)}`;
+  }
+
+  /**
+   * Single authoritative multicall(bytes[]) calldata encoder - bundles
+   * multiple router calls into one atomic transaction (all succeed, or
+   * the whole transaction reverts with no partial state). Used only to
+   * bundle [exactInputSingle, unwrapWETH9] for a token-to-ETH swap leg.
+   */
+  static encodeMulticall(calls: string[]): string {
+    if (calls.length === 0) {
+      throw new Error('Multicall encoding blocked: at least one call is required.');
+    }
+
+    for (const call of calls) {
+      if (!/^0x[0-9a-fA-F]+$/.test(call) || call.length < 10) {
+        throw new Error('Multicall encoding blocked: malformed sub-call calldata.');
+      }
+    }
+
+    const encoded = ethers.AbiCoder.defaultAbiCoder().encode(['bytes[]'], [calls]);
+    return `${MULTICALL_SELECTOR}${encoded.slice(2)}`;
   }
 
   /**

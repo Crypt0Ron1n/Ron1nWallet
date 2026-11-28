@@ -9,7 +9,7 @@ import type { NetworkState } from '../network/types';
 import { AssetAmountService } from '../assets/AssetAmountService';
 import { litecoinNetwork } from '../crypto/litecoinNetwork';
 import { ProviderFactory } from '../providers/ProviderFactory';
-import { EvmProvider, ERC20_APPROVE_SELECTOR, EXACT_INPUT_SINGLE_SELECTOR } from '../providers/EvmProvider';
+import { EvmProvider, ERC20_APPROVE_SELECTOR, EXACT_INPUT_SINGLE_SELECTOR, MULTICALL_SELECTOR } from '../providers/EvmProvider';
 import type { ChainAdapter, ChainAdapterContext, UnsignedTransactionDraft } from './types';
 
 function utxoNetwork(chain: 'BITCOIN' | 'LITECOIN') {
@@ -66,6 +66,39 @@ const evm:ChainAdapter={chain:'EVM',validateRecipient:v=>ethers.isAddress(v),asy
   if(!ethers.isAddress(tokenOut))throw new Error('Swap construction blocked: invalid tokenOut address.');
   if(!Number.isInteger(feeTier)||feeTier<=0)throw new Error('Swap construction blocked: invalid fee tier.');
   const amountIn=AssetAmountService.decimalToBaseUnits(intent.amount,intent.asset.decimals);
+
+  // Native ETH swap support (docs/native-eth-swap-plan.md S4). Absent
+  // metadata.nativeEthLeg, this is the original ERC-20-to-ERC-20 path,
+  // byte-for-byte unchanged from the approved Swap MVP.
+  const nativeEthLeg=intent.metadata?.nativeEthLeg;
+
+  if(nativeEthLeg==='WRAP_IN'){
+   // ETH -> token: router's own pay() auto-wraps msg.value into WETH when
+   // tokenIn===WETH9 (verified against v3-periphery PeripheryPayments.sol)
+   // - one call, output routed straight to the pinned address, no
+   // multicall/unwrap needed.
+   const data=EvmProvider.encodeExactInputSingle({tokenIn:intent.asset.tokenContract,tokenOut,fee:feeTier,recipient:intent.from,amountIn,amountOutMinimum});
+   const provider=ProviderFactory.getProvider(intent.asset.symbol);
+   if(!(provider instanceof EvmProvider))throw new Error('Swap construction blocked: no EVM provider is configured.');
+   const gasLimit=await provider.estimateContractCallGas(intent.from,intent.to,data,EXACT_INPUT_SINGLE_SELECTOR);
+   return createDraft(intent,'EVM_SWAP_EXACT_INPUT_SINGLE',{type:'legacy',chainId:requireField(networkState.chainId,'chainId','EVM'),nonce:requireField(networkState.nonce,'nonce','EVM'),to:intent.to,value:amountIn.toString(),gasLimit:gasLimit.toString(),gasPrice:requireField(networkState.gasPriceBaseUnits,'gasPriceBaseUnits','EVM'),data,tokenIn:intent.asset.tokenContract,tokenOut,feeTier,amountInBaseUnits:amountIn.toString(),amountOutMinimumBaseUnits:amountOutMinimum.toString(),recipient:intent.from,nativeEthLeg});
+  }
+
+  if(nativeEthLeg==='UNWRAP_OUT'){
+   // token -> ETH: swap output (WETH) routed to the ROUTER ITSELF, then
+   // unwrapWETH9 sends native ETH to the pinned address - bundled in one
+   // multicall so both succeed or the whole transaction reverts (verified
+   // against v3-periphery IPeripheryPayments.sol / SwapRouter02's
+   // inherited Multicall).
+   const swapCalldata=EvmProvider.encodeExactInputSingle({tokenIn:intent.asset.tokenContract,tokenOut,fee:feeTier,recipient:intent.to,amountIn,amountOutMinimum});
+   const unwrapCalldata=EvmProvider.encodeUnwrapWeth9(amountOutMinimum,intent.from);
+   const data=EvmProvider.encodeMulticall([swapCalldata,unwrapCalldata]);
+   const provider=ProviderFactory.getProvider(intent.asset.symbol);
+   if(!(provider instanceof EvmProvider))throw new Error('Swap construction blocked: no EVM provider is configured.');
+   const gasLimit=await provider.estimateContractCallGas(intent.from,intent.to,data,MULTICALL_SELECTOR);
+   return createDraft(intent,'EVM_SWAP_EXACT_INPUT_SINGLE',{type:'legacy',chainId:requireField(networkState.chainId,'chainId','EVM'),nonce:requireField(networkState.nonce,'nonce','EVM'),to:intent.to,value:'0',gasLimit:gasLimit.toString(),gasPrice:requireField(networkState.gasPriceBaseUnits,'gasPriceBaseUnits','EVM'),data,tokenIn:intent.asset.tokenContract,tokenOut,feeTier,amountInBaseUnits:amountIn.toString(),amountOutMinimumBaseUnits:amountOutMinimum.toString(),recipient:intent.from,nativeEthLeg});
+  }
+
   const data=EvmProvider.encodeExactInputSingle({tokenIn:intent.asset.tokenContract,tokenOut,fee:feeTier,recipient:intent.from,amountIn,amountOutMinimum});
   const provider=ProviderFactory.getProvider(intent.asset.symbol);
   if(!(provider instanceof EvmProvider))throw new Error('Swap construction blocked: no EVM provider is configured for this token.');
