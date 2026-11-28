@@ -1,10 +1,6 @@
 ﻿import React, { useEffect, useState } from 'react';
 import { Animated, Image, StyleSheet, Text, View } from 'react-native';
-import {
-  NavigationContainer,
-  DarkTheme,
-  createNavigationContainerRef,
-} from '@react-navigation/native';
+import { NavigationContainer, DarkTheme } from '@react-navigation/native';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { ScreenProtectionService } from './src/services/ScreenProtectionService';
 
@@ -19,7 +15,6 @@ import WalletScreen from './src/screens/WalletScreen';
 import AssetProtectionScreen from './src/screens/AssetProtectionScreen';
 import SyndicateScreen from './src/screens/SyndicateScreen';
 import Ron1nTabBar from './src/components/Ron1nTabBar';
-import Ron1nShellTabBar, { type ShellRouteName } from './src/components/Ron1nShellTabBar';
 import { VaultService } from './src/services/VaultService';
 import { BroadcastService } from './src/services/transactions/BroadcastService';
 import {
@@ -30,11 +25,21 @@ import { Ron1nColors } from './src/theme/ron1nTheme';
 import Ron1nSeoMetadata from './src/components/Ron1nSeoMetadata';
 
 const Tab = createBottomTabNavigator();
-const ShellTab = createBottomTabNavigator();
-const navigationRef = createNavigationContainerRef();
 
-function destinationToRoute(destination: StartupDestination): ShellRouteName {
-  if (destination === 'SHOGUN') return 'Shogun';
+// Syndicate, Shogun, and Security used to live in a separate bar docked at
+// the TOP of the app (Ron1nShellTabBar), floating above this bar's own
+// Wallet/Send/Activity/Settings. Per instruction, all of that now lives in
+// ONE bottom bar instead - Shogun's own entry point is the existing
+// "Wallet" route (unchanged), so there is no separate "Shogun" route to
+// map to; Syndicate and Security simply join the bottom bar directly.
+// This also fixes a real bug: SecurityScreen is one single screen, but it
+// used to be registered in BOTH navigators (the inner Shogun tabs AND the
+// outer shell), so its "AssetProtection" button only worked when reached
+// through Wallet - reaching Security via the old top shell tab put it in a
+// navigator that had never heard of "AssetProtection". One flat navigator
+// means one registration of every screen name, so that's no longer possible.
+function destinationToRoute(destination: StartupDestination): string {
+  if (destination === 'SHOGUN') return 'Wallet';
   if (destination === 'SECURITY') return 'Security';
   return 'Syndicate';
 }
@@ -107,16 +112,6 @@ function StartupLoadingScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  shellRoot: {
-    flex: 1,
-    backgroundColor: Ron1nColors.black,
-  },
-  shellContent: {
-    flex: 1,
-  },
-});
-
 const startupStyles = StyleSheet.create({
   screen: {
     flex: 1,
@@ -178,12 +173,21 @@ const startupStyles = StyleSheet.create({
   },
 });
 
-function AppTabs() {
+/**
+ * One flat bottom-tab navigator for the whole app. Syndicate, Wallet,
+ * Send, Activity, Settings, and Security are the visible bottom-bar slots
+ * (see Ron1nTabBar's BAR_ROUTE_NAMES); Assets, AssetProtection, and
+ * Disclosures stay registered but reachable only via in-screen buttons,
+ * same as before.
+ */
+function AppTabs({ initialRouteName }: { initialRouteName: string }) {
   return (
     <Tab.Navigator
+      initialRouteName={initialRouteName}
       tabBar={(props) => <Ron1nTabBar {...props} />}
       screenOptions={{ headerShown: false, lazy: true }}
     >
+      <Tab.Screen name="Syndicate" component={SyndicateScreen} />
       <Tab.Screen name="Wallet" component={WalletScreen} />
       <Tab.Screen name="Send" component={SendScreen} />
       <Tab.Screen name="Assets" component={AssetsScreen} />
@@ -196,32 +200,10 @@ function AppTabs() {
   );
 }
 
-/**
- * Ron1n Syndicate application shell: the three primary product areas
- * (Syndicate / Shogun / Security) as sibling tabs so each keeps its mounted
- * state when the user switches between them. The shell's own tab bar is
- * rendered separately (see Ron1nShellTabBar) - this navigator's built-in bar
- * is disabled so it doesn't collide with Shogun's existing bottom tab bar.
- */
-function ShellTabs({ initialRouteName }: { initialRouteName: ShellRouteName }) {
-  return (
-    <ShellTab.Navigator
-      initialRouteName={initialRouteName}
-      tabBar={() => null}
-      screenOptions={{ headerShown: false, lazy: true }}
-    >
-      <ShellTab.Screen name="Syndicate" component={SyndicateScreen} />
-      <ShellTab.Screen name="Shogun" component={AppTabs} />
-      <ShellTab.Screen name="Security" component={SecurityScreen} />
-    </ShellTab.Navigator>
-  );
-}
-
 export default function App() {
   const [checkingVault, setCheckingVault] = useState(true);
   const [hasVault, setHasVault] = useState(false);
-  const [initialShellRoute, setInitialShellRoute] = useState<ShellRouteName>('Syndicate');
-  const [activeShellRoute, setActiveShellRoute] = useState<ShellRouteName>('Syndicate');
+  const [initialRoute, setInitialRoute] = useState('Syndicate');
 
   const checkVault = async () => {
     try {
@@ -231,10 +213,7 @@ export default function App() {
       ]);
 
       setHasVault(Boolean(mnemonic));
-
-      const route = destinationToRoute(startupDestination);
-      setInitialShellRoute(route);
-      setActiveShellRoute(route);
+      setInitialRoute(destinationToRoute(startupDestination));
 
       if (mnemonic) {
         // Fire-and-forget: recovers any transaction left in a non-terminal
@@ -269,34 +248,9 @@ export default function App() {
   return (
     <>
       <Ron1nSeoMetadata />
-      <NavigationContainer
-        theme={Ron1nTheme}
-        ref={navigationRef}
-        onStateChange={() => {
-          if (!navigationRef.isReady()) return;
-
-          const rootState = navigationRef.getRootState();
-          const current = rootState?.routes?.[rootState.index ?? 0]?.name;
-
-          if (current === 'Syndicate' || current === 'Shogun' || current === 'Security') {
-            setActiveShellRoute(current);
-          }
-        }}
-      >
+      <NavigationContainer theme={Ron1nTheme}>
         {hasVault ? (
-          <View style={styles.shellRoot}>
-            <Ron1nShellTabBar
-              active={activeShellRoute}
-              onSelect={(route) => {
-                if (navigationRef.isReady()) {
-                  navigationRef.navigate(route as never);
-                }
-              }}
-            />
-            <View style={styles.shellContent}>
-              <ShellTabs initialRouteName={initialShellRoute} />
-            </View>
-          </View>
+          <AppTabs initialRouteName={initialRoute} />
         ) : (
           <OnboardingScreen onComplete={() => setHasVault(true)} />
         )}

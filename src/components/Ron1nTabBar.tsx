@@ -24,6 +24,7 @@ const iconMap: Record<
     inactive: keyof typeof Ionicons.glyphMap;
   }
 > = {
+  Syndicate: { active: 'aperture', inactive: 'aperture-outline' },
   Wallet: { active: 'wallet', inactive: 'wallet-outline' },
   Send: { active: 'paper-plane', inactive: 'paper-plane-outline' },
   Assets: { active: 'layers', inactive: 'layers-outline' },
@@ -40,14 +41,16 @@ const iconMap: Record<
 };
 
 // Primary bar keeps only the screens someone reaches for daily. Assets
-// (the supported-chains catalog) and Disclosures (legal/policy text) are
-// still fully navigable - just via a button inside Wallet/Settings instead
-// of taking a slot here - since they're reference screens, not actions.
-// Security is promoted to the outer Ron1n Syndicate shell (Ron1nShellTabBar)
-// and is still reachable from in-screen buttons (e.g. Wallet's SECURITY
-// action), so it is intentionally not duplicated in this inner bar.
-const BAR_ROUTE_NAMES = ['Wallet', 'Send', 'Activity', 'Settings'];
-const ITEM_WIDTH = 76;
+// (the supported-chains catalog), AssetProtection, and Disclosures
+// (legal/policy text) are still fully navigable - just via a button inside
+// Wallet/Security/Settings instead of taking a slot here - since they're
+// reference/drill-down screens, not top-level destinations. Syndicate and
+// Security used to live in their own bar docked at the top of the app;
+// both now live in this one bottom bar instead, alongside Wallet (Shogun's
+// own entry point) - see App.tsx for the single flat navigator this bar
+// now drives.
+const BAR_ROUTE_NAMES = ['Syndicate', 'Wallet', 'Send', 'Activity', 'Settings', 'Security'];
+const ITEM_WIDTH = 68;
 
 export default function Ron1nTabBar({ state, descriptors, navigation }: Props) {
   const allRoutes = state.routes as any[];
