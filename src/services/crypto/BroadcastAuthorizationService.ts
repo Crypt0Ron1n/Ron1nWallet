@@ -16,7 +16,11 @@ export type BroadcastAuthorizationResult =
   | { authorized: true; authorization: BroadcastAuthorization }
   | { authorized: false; reason: string };
 
-const MAX_AUTHORIZATION_AGE_MS = 5 * 60 * 1000;
+// Exported so PlanSigningAuthorizationService (native ETH swap support)
+// can reuse the exact same authorization-freshness window instead of
+// defining a second, possibly-drifting constant - the value itself is
+// unchanged.
+export const MAX_AUTHORIZATION_AGE_MS = 5 * 60 * 1000;
 const consumedAuthorizationIds = new Set<string>();
 
 function assertEvmSignedPayload(
