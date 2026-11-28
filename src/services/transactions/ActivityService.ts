@@ -18,6 +18,7 @@ export type Ron1nActivity = {
   title: string;
   detail: string;
   createdAt: string;
+  archived?: boolean;
 };
 
 const ACTIVITY_KEY = 'ron1n_activity_v1';
@@ -29,7 +30,10 @@ export class ActivityService {
     title: string,
     detail: string
   ): Promise<void> {
-    const current = await this.getActivities();
+    // Uses getAllRaw (not getActivities) so archived entries are kept
+    // across new activity being added, instead of being silently dropped
+    // by the cap below.
+    const current = await this.getAllRaw();
 
     const event: Ron1nActivity = {
       id: `${Date.now()}-${Math.random().toString(16).slice(2)}`,
@@ -44,6 +48,14 @@ export class ActivityService {
   }
 
   static async getActivities(): Promise<Ron1nActivity[]> {
+    return this.getAllRaw().then((all) => all.filter((item) => !item.archived));
+  }
+
+  static async getArchivedActivities(): Promise<Ron1nActivity[]> {
+    return this.getAllRaw().then((all) => all.filter((item) => item.archived));
+  }
+
+  private static async getAllRaw(): Promise<Ron1nActivity[]> {
     try {
       const raw = await AsyncStorage.getItem(ACTIVITY_KEY);
 
@@ -68,6 +80,26 @@ export class ActivityService {
       console.warn('Failed to read local activity:', error);
       return [];
     }
+  }
+
+  // Used by ActivityScreen's own "archive" action - every entry is kept,
+  // just flagged archived=true and hidden from the default (unarchived)
+  // view. Nothing is removed from storage here. Settings' deliberate data
+  // wipe flows (Clear Private Activity, Clear Local Non-Vault Data, Delete
+  // Local Vault) intentionally keep using clearActivities() below instead -
+  // those are an explicit "delete this for good" action, not casual
+  // activity-list tidying, so archiving would not satisfy their own stated
+  // purpose.
+  static async archiveAll(): Promise<void> {
+    const all = await this.getAllRaw();
+    const next = all.map((item) => ({ ...item, archived: true }));
+    await AsyncStorage.setItem(ACTIVITY_KEY, JSON.stringify(next));
+  }
+
+  static async unarchive(id: string): Promise<void> {
+    const all = await this.getAllRaw();
+    const next = all.map((item) => (item.id === id ? { ...item, archived: false } : item));
+    await AsyncStorage.setItem(ACTIVITY_KEY, JSON.stringify(next));
   }
 
   static async clearActivities(): Promise<void> {

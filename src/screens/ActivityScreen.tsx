@@ -1,6 +1,7 @@
 import React, { useCallback, useState } from 'react';
 import {
   Alert,
+  Linking,
   ScrollView,
   StyleSheet,
   Text,
@@ -9,6 +10,7 @@ import {
 } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import * as LocalAuthentication from 'expo-local-authentication';
+import { getExplorerTxUrl } from '../utils/explorerLinks';
 
 import Ron1nCard from '../components/Ron1nCard';
 import Ron1nScreen from '../components/Ron1nScreen';
@@ -62,20 +64,28 @@ const LIFECYCLE_TONE: Record<TransactionLifecycleState, Ron1nStatusTone> = {
 export default function ActivityScreen() {
   const [activeTab, setActiveTab] = useState<ActivityTab>('PRIVATE');
   const [activities, setActivities] = useState<Ron1nActivity[]>([]);
+  const [archivedActivities, setArchivedActivities] = useState<Ron1nActivity[]>([]);
   const [chainActivity, setChainActivity] = useState<Record<string, CachedChainActivity>>({});
+  const [archivedChainActivity, setArchivedChainActivity] = useState<Record<string, CachedChainActivity>>({});
   const [lifecycleRecords, setLifecycleRecords] = useState<PersistedTransactionLifecycle[]>([]);
   const [reconcilingHashes, setReconcilingHashes] = useState<ReadonlySet<string>>(new Set());
+  const [showArchivedPrivate, setShowArchivedPrivate] = useState(false);
+  const [showArchivedChain, setShowArchivedChain] = useState(false);
 
   const load = async () => {
     try {
-      const [localData, chainData, lifecycleData] = await Promise.all([
+      const [localData, archivedLocalData, chainData, archivedChainData, lifecycleData] = await Promise.all([
         ActivityService.getActivities(),
+        ActivityService.getArchivedActivities(),
         ChainActivityCacheService.getCache(),
+        ChainActivityCacheService.getArchivedCache(),
         TransactionLifecycleService.listAll(),
       ]);
 
       setActivities(localData);
+      setArchivedActivities(archivedLocalData);
       setChainActivity(chainData);
+      setArchivedChainActivity(archivedChainData);
       setLifecycleRecords(
         [...lifecycleData].sort(
           (a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime()
@@ -84,7 +94,9 @@ export default function ActivityScreen() {
     } catch (error) {
       console.error('Failed to load activity:', error);
       setActivities([]);
+      setArchivedActivities([]);
       setChainActivity({});
+      setArchivedChainActivity({});
       setLifecycleRecords([]);
     }
   };
@@ -111,25 +123,33 @@ export default function ActivityScreen() {
     }
 
     Alert.alert(
-      'Clear Local Activity',
-      'This clears the private local activity log on this device. It does not delete your wallet or affect public blockchain history.',
+      'Archive Local Activity',
+      'This moves every local activity entry to Archived. Nothing is deleted - you can view and restore archived entries from this screen at any time.',
       [
         { text: 'Cancel', style: 'cancel' },
         {
-          text: 'Clear',
-          style: 'destructive',
+          text: 'Archive',
           onPress: async () => {
             try {
-              await ActivityService.clearActivities();
-              setActivities([]);
-              Alert.alert('Cleared', 'Local activity has been cleared.');
+              await ActivityService.archiveAll();
+              await load();
+              Alert.alert('Archived', 'Local activity has been archived.');
             } catch (error) {
-              Alert.alert('Error', 'Unable to clear local activity.');
+              Alert.alert('Error', 'Unable to archive local activity.');
             }
           },
         },
       ]
     );
+  };
+
+  const unarchiveActivity = async (id: string) => {
+    try {
+      await ActivityService.unarchive(id);
+      await load();
+    } catch (error) {
+      Alert.alert('Error', 'Unable to restore this entry.');
+    }
   };
 
   const clearChainCache = async () => {
@@ -148,33 +168,40 @@ export default function ActivityScreen() {
     }
 
     Alert.alert(
-      'Clear Chain Cache',
-      'This clears cached public-chain history from this device. It does not affect your wallet or any blockchain records.',
+      'Archive Chain Cache',
+      'This moves every cached chain-activity entry to Archived. Nothing is deleted - you can view and restore archived entries from this screen at any time.',
       [
         { text: 'Cancel', style: 'cancel' },
         {
-          text: 'Clear',
-          style: 'destructive',
+          text: 'Archive',
           onPress: async () => {
             try {
-              await ChainActivityCacheService.clearCache();
-              setChainActivity({});
+              await ChainActivityCacheService.archiveAll();
 
               await ActivityService.addActivity(
                 'SECURITY',
-                'Chain Activity Cache Cleared',
-                'User cleared cached public-chain activity from this device'
+                'Chain Activity Cache Archived',
+                'User archived cached public-chain activity on this device'
               );
 
               await load();
-              Alert.alert('Cleared', 'Cached chain activity has been cleared.');
+              Alert.alert('Archived', 'Cached chain activity has been archived.');
             } catch (error) {
-              Alert.alert('Error', 'Unable to clear chain cache.');
+              Alert.alert('Error', 'Unable to archive chain cache.');
             }
           },
         },
       ]
     );
+  };
+
+  const unarchiveChainActivity = async (symbol: string) => {
+    try {
+      await ChainActivityCacheService.unarchive(symbol);
+      await load();
+    } catch (error) {
+      Alert.alert('Error', 'Unable to restore this entry.');
+    }
   };
 
   const handleReconcile = async (transactionHash: string) => {
@@ -327,6 +354,18 @@ export default function ActivityScreen() {
                 {record.transactionHash}
               </Text>
 
+              {(() => {
+                const explorerUrl = getExplorerTxUrl(record.asset, record.transactionHash);
+                return explorerUrl ? (
+                  <TouchableOpacity
+                    onPress={() => void Linking.openURL(explorerUrl)}
+                    style={styles.explorerLink}
+                  >
+                    <Text style={styles.explorerLinkText}>VIEW ON EXPLORER ↗</Text>
+                  </TouchableOpacity>
+                ) : null;
+              })()}
+
               {record.lastError ? (
                 <Text style={styles.errorText}>{record.lastError}</Text>
               ) : null}
@@ -357,47 +396,75 @@ export default function ActivityScreen() {
     </>
   );
 
-  const renderPrivateActivity = () => (
-    <>
-      <Ron1nCard>
-        <Text style={styles.sectionTitle}>PRIVATE DEVICE LEDGER</Text>
-        <Text style={styles.body}>
-          Private Activity is stored locally on this device. It tracks wallet actions,
-          receive views, security events, restore events, and manual sync events.
-        </Text>
-      </Ron1nCard>
+  const renderPrivateActivity = () => {
+    const list = showArchivedPrivate ? archivedActivities : activities;
 
-      <TouchableOpacity onPress={clearActivity} style={styles.clearButton}>
-        <Text style={styles.clearText}>CLEAR LOCAL ACTIVITY</Text>
-      </TouchableOpacity>
-
-      {activities.length === 0 ? (
+    return (
+      <>
         <Ron1nCard>
-          <Ron1nEmptyState
-            icon="document-text-outline"
-            title="NO LOCAL ACTIVITY"
-            message="Wallet actions, receive views, security scans, and manual sync events will appear here."
-          />
+          <Text style={styles.sectionTitle}>PRIVATE DEVICE LEDGER</Text>
+          <Text style={styles.body}>
+            Private Activity is stored locally on this device. It tracks wallet actions,
+            receive views, security events, restore events, and manual sync events.
+          </Text>
         </Ron1nCard>
-      ) : (
-        <View style={styles.list}>
-          {activities.map((item) => (
-            <Ron1nCard key={item.id}>
-              <Text style={styles.activityType}>{item.type}</Text>
-              <Text style={styles.activityTitle}>{item.title}</Text>
-              <Text style={styles.body}>{item.detail}</Text>
-              <Text style={styles.timestamp}>
-                {new Date(item.createdAt || Date.now()).toLocaleString()}
-              </Text>
-            </Ron1nCard>
-          ))}
+
+        <View style={styles.archiveRow}>
+          <TouchableOpacity onPress={clearActivity} style={styles.clearButton}>
+            <Text style={styles.clearText}>ARCHIVE ALL</Text>
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            onPress={() => setShowArchivedPrivate((v) => !v)}
+            style={styles.archiveToggle}
+          >
+            <Text style={styles.archiveToggleText}>
+              {showArchivedPrivate ? 'SHOW ACTIVE' : `ARCHIVED (${archivedActivities.length})`}
+            </Text>
+          </TouchableOpacity>
         </View>
-      )}
-    </>
-  );
+
+        {list.length === 0 ? (
+          <Ron1nCard>
+            <Ron1nEmptyState
+              icon="document-text-outline"
+              title={showArchivedPrivate ? 'NO ARCHIVED ACTIVITY' : 'NO LOCAL ACTIVITY'}
+              message={
+                showArchivedPrivate
+                  ? 'Archived entries will appear here.'
+                  : 'Wallet actions, receive views, security scans, and manual sync events will appear here.'
+              }
+            />
+          </Ron1nCard>
+        ) : (
+          <View style={styles.list}>
+            {list.map((item) => (
+              <Ron1nCard key={item.id}>
+                <Text style={styles.activityType}>{item.type}</Text>
+                <Text style={styles.activityTitle}>{item.title}</Text>
+                <Text style={styles.body}>{item.detail}</Text>
+                <Text style={styles.timestamp}>
+                  {new Date(item.createdAt || Date.now()).toLocaleString()}
+                </Text>
+                {showArchivedPrivate ? (
+                  <TouchableOpacity
+                    onPress={() => void unarchiveActivity(item.id)}
+                    style={styles.unarchiveButton}
+                  >
+                    <Text style={styles.unarchiveText}>RESTORE</Text>
+                  </TouchableOpacity>
+                ) : null}
+              </Ron1nCard>
+            ))}
+          </View>
+        )}
+      </>
+    );
+  };
 
   const renderChainActivity = () => {
-    const records = Object.values(chainActivity).sort((a, b) => {
+    const source = showArchivedChain ? archivedChainActivity : chainActivity;
+    const records = Object.values(source).sort((a, b) => {
       const aTime = new Date(a.syncedAt || 0).getTime();
       const bTime = new Date(b.syncedAt || 0).getTime();
       return bTime - aTime;
@@ -414,16 +481,31 @@ export default function ActivityScreen() {
           </Text>
         </Ron1nCard>
 
-        <TouchableOpacity onPress={clearChainCache} style={styles.clearButton}>
-          <Text style={styles.clearText}>CLEAR CHAIN CACHE</Text>
-        </TouchableOpacity>
+        <View style={styles.archiveRow}>
+          <TouchableOpacity onPress={clearChainCache} style={styles.clearButton}>
+            <Text style={styles.clearText}>ARCHIVE ALL</Text>
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            onPress={() => setShowArchivedChain((v) => !v)}
+            style={styles.archiveToggle}
+          >
+            <Text style={styles.archiveToggleText}>
+              {showArchivedChain ? 'SHOW ACTIVE' : `ARCHIVED (${Object.keys(archivedChainActivity).length})`}
+            </Text>
+          </TouchableOpacity>
+        </View>
 
         {records.length === 0 ? (
           <Ron1nCard>
             <Ron1nEmptyState
               icon="cloud-offline-outline"
-              title="NO CHAIN ACTIVITY CACHED"
-              message="Go to Wallet, enable Manual Sync, approve the privacy notice, and sync public-chain balances/activity."
+              title={showArchivedChain ? 'NO ARCHIVED CHAIN ACTIVITY' : 'NO CHAIN ACTIVITY CACHED'}
+              message={
+                showArchivedChain
+                  ? 'Archived entries will appear here.'
+                  : 'Go to Wallet, enable Manual Sync, approve the privacy notice, and sync public-chain balances/activity.'
+              }
             />
           </Ron1nCard>
         ) : (
@@ -442,7 +524,17 @@ export default function ActivityScreen() {
                       </Text>
                     </View>
 
-                    <Ron1nStatusBadge tone={failed ? 'danger' : 'success'} label={record.status} />
+                    <View style={styles.chainHeaderRight}>
+                      <Ron1nStatusBadge tone={failed ? 'danger' : 'success'} label={record.status} />
+                      {showArchivedChain ? (
+                        <TouchableOpacity
+                          onPress={() => void unarchiveChainActivity(record.symbol)}
+                          style={styles.unarchiveButton}
+                        >
+                          <Text style={styles.unarchiveText}>RESTORE</Text>
+                        </TouchableOpacity>
+                      ) : null}
+                    </View>
                   </View>
 
                   {failed ? (
@@ -461,12 +553,9 @@ export default function ActivityScreen() {
 
                       {transactions.slice(0, 5).map((tx, index) => {
                         const anyTx = tx as any;
-                        const hash =
-                          anyTx.hash ||
-                          anyTx.txHash ||
-                          anyTx.signature ||
-                          anyTx.id ||
-                          `transaction-${index + 1}`;
+                        const realHash = anyTx.hash || anyTx.txHash || anyTx.signature || anyTx.id;
+                        const hash = realHash || `transaction-${index + 1}`;
+                        const explorerUrl = realHash ? getExplorerTxUrl(record.symbol, String(realHash)) : null;
 
                         const direction = anyTx.direction || anyTx.type || 'ACTIVITY';
                         const amount = anyTx.amount || anyTx.value || '';
@@ -490,6 +579,14 @@ export default function ActivityScreen() {
                               <Text style={styles.timestamp}>
                                 {new Date(date).toLocaleString()}
                               </Text>
+                            ) : null}
+                            {explorerUrl ? (
+                              <TouchableOpacity
+                                onPress={() => void Linking.openURL(explorerUrl)}
+                                style={styles.explorerLink}
+                              >
+                                <Text style={styles.explorerLinkText}>VIEW ON EXPLORER ↗</Text>
+                              </TouchableOpacity>
                             ) : null}
                           </View>
                         );
@@ -575,20 +672,66 @@ const styles = StyleSheet.create({
     fontSize: 12,
     lineHeight: 19,
   },
-  clearButton: {
+  archiveRow: {
+    flexDirection: 'row',
+    gap: 8,
     marginBottom: 14,
+  },
+  clearButton: {
+    flex: 1,
     borderRadius: 16,
     paddingVertical: 14,
     borderWidth: StyleSheet.hairlineWidth,
-    borderColor: `${Ron1nColors.danger}66`,
-    backgroundColor: `${Ron1nColors.danger}12`,
+    borderColor: Ron1nGlass.border,
+    backgroundColor: Ron1nColors.surfaceElevated,
     alignItems: 'center',
   },
   clearText: {
-    color: Ron1nColors.danger,
+    color: Ron1nColors.gray,
     fontSize: 10,
     fontWeight: '900',
     letterSpacing: 2,
+  },
+  archiveToggle: {
+    flex: 1,
+    borderRadius: 16,
+    paddingVertical: 14,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: `${Ron1nColors.neonPurple}44`,
+    backgroundColor: `${Ron1nColors.neonPurple}12`,
+    alignItems: 'center',
+  },
+  archiveToggleText: {
+    color: Ron1nColors.purpleHighlight,
+    fontSize: 10,
+    fontWeight: '900',
+    letterSpacing: 1.2,
+  },
+  unarchiveButton: {
+    marginTop: 10,
+    alignSelf: 'flex-start',
+    borderRadius: 10,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: `${Ron1nColors.green}55`,
+    backgroundColor: `${Ron1nColors.green}14`,
+  },
+  unarchiveText: {
+    color: Ron1nColors.green,
+    fontSize: 9,
+    fontWeight: '900',
+    letterSpacing: 1,
+  },
+  explorerLink: {
+    marginTop: 6,
+    alignSelf: 'flex-start',
+  },
+  explorerLinkText: {
+    color: Ron1nColors.cyan,
+    fontSize: 10,
+    fontWeight: '800',
+    letterSpacing: 0.5,
   },
   emptyTitle: {
     color: Ron1nColors.gold,
@@ -617,6 +760,10 @@ const styles = StyleSheet.create({
     color: Ron1nColors.muted,
     fontSize: 10,
     marginTop: 6,
+  },
+  chainHeaderRight: {
+    alignItems: 'flex-end',
+    gap: 6,
   },
   lifecycleHeader: {
     flexDirection: 'row',
