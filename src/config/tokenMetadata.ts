@@ -19,8 +19,11 @@ export type TokenMetadataEntry = {
  * LINK - https://docs.chain.link/resources/link-token-contracts (Chainlink's own docs)
  * USDC - https://developers.circle.com/stablecoins/usdc-contract-addresses (Circle's own docs)
  * USDG - https://docs.paxos.com/guides/stablecoin/usdg/mainnet (Paxos's own docs)
- * Decimals for USDC/USDG cross-checked directly against each contract's
- * on-chain decimals() value via Etherscan.
+ * WETH - https://weth.io/ and https://etherscan.io/address/0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2
+ *        (cross-checked against both independently; same address already
+ *        verified for config/swapContracts.ts's router config)
+ * Decimals for USDC/USDG/WETH cross-checked directly against each
+ * contract's on-chain decimals() value via Etherscan.
  *
  * Do not add entries here from any other source. Do not add runtime lookup.
  */
@@ -40,6 +43,12 @@ const TOKEN_METADATA: Readonly<Record<string, TokenMetadataEntry>> = Object.free
   USDG: Object.freeze({
     tokenContract: '0xe343167631d89B6Ffc58B88d6b7fB0228795491D',
     decimals: 6,
+    chain: 'EVM',
+    network: 'ETH',
+  }),
+  WETH: Object.freeze({
+    tokenContract: '0xC02aaA39b223FE8D0A0e5C4F27eAD9083C756Cc2',
+    decimals: 18,
     chain: 'EVM',
     network: 'ETH',
   }),

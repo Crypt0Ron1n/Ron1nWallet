@@ -33,7 +33,7 @@ export class ProviderFactory {
       return new EvmProvider(normalized, EVM_CHAIN_IDS[normalized]);
     }
 
-    if (normalized === 'LINK' || normalized === 'USDC' || normalized === 'USDG') {
+    if (normalized === 'LINK' || normalized === 'USDC' || normalized === 'USDG' || normalized === 'WETH') {
       return new EvmProvider('ETH', 1);
     }
 
@@ -42,7 +42,7 @@ export class ProviderFactory {
 
   static isEvmAsset(asset: string) {
     const normalized = asset.toUpperCase();
-    return Boolean(EVM_CHAIN_IDS[normalized]) || ['LINK', 'USDC', 'USDG'].includes(normalized);
+    return Boolean(EVM_CHAIN_IDS[normalized]) || ['LINK', 'USDC', 'USDG', 'WETH'].includes(normalized);
   }
 
   static getSupportedAssets(): string[] {

@@ -270,6 +270,29 @@ export const RON1N_ASSETS: Ron1nAssetConfig[] = [
     supportsBroadcast: false,
     securityLabel: 'Token display architecture',
   },
+  {
+    // Native ETH swap support (docs/native-eth-swap-plan.md). WETH is
+    // internal - never offered as something to hold on purpose - so it
+    // stays out of the normal wallet asset list (enabledInWallet: false)
+    // and out of the generic Send picker (enabledInSendReview: false).
+    // It's surfaced only via its own nonzero-balance check (see
+    // Erc20BalanceService) and recovered only via its own dedicated
+    // unwrap action, both built on top of this same catalog entry rather
+    // than a second, parallel one.
+    symbol: 'WETH',
+    name: 'Wrapped Ether',
+    category: 'Token',
+    family: 'TOKEN',
+    baseChainSymbol: 'ETH',
+    enabledInWallet: false,
+    enabledInSendReview: false,
+    supportsReceive: true,
+    supportsBalance: true,
+    supportsHistory: false,
+    supportsExposureScan: false,
+    supportsBroadcast: false,
+    securityLabel: 'Internal - recovery only',
+  },
 ];
 
 export const WALLET_ASSETS = RON1N_ASSETS.filter((asset) => asset.enabledInWallet);
