@@ -14,6 +14,7 @@ import SettingsScreen from './src/screens/SettingsScreen';
 import WalletScreen from './src/screens/WalletScreen';
 import AssetProtectionScreen from './src/screens/AssetProtectionScreen';
 import SyndicateScreen from './src/screens/SyndicateScreen';
+import SwapScreen from './src/screens/SwapScreen';
 import Ron1nTabBar from './src/components/Ron1nTabBar';
 import { VaultService } from './src/services/VaultService';
 import { BroadcastService } from './src/services/transactions/BroadcastService';
@@ -190,6 +191,7 @@ function AppTabs({ initialRouteName }: { initialRouteName: string }) {
       <Tab.Screen name="Syndicate" component={SyndicateScreen} />
       <Tab.Screen name="Wallet" component={WalletScreen} />
       <Tab.Screen name="Send" component={SendScreen} />
+      <Tab.Screen name="Swap" component={SwapScreen} />
       <Tab.Screen name="Assets" component={AssetsScreen} />
       <Tab.Screen name="Security" component={SecurityScreen} />
       <Tab.Screen name="AssetProtection" component={AssetProtectionScreen} />

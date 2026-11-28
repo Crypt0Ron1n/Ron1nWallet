@@ -6,6 +6,20 @@ import type { BroadcastReconciliation } from './types';
 import { BaseMockProvider } from './BaseMockProvider';
 
 const ERC20_TRANSFER_SELECTOR = ethers.id('transfer(address,uint256)').slice(0, 10);
+export const ERC20_APPROVE_SELECTOR = ethers.id('approve(address,uint256)').slice(0, 10);
+
+// Uniswap V3 SwapRouter02 / QuoterV2 - struct shapes verified against
+// Uniswap's own GitHub source (swap-router-contracts/IV3SwapRouter.sol,
+// v3-periphery/IQuoterV2.sol), same trust-boundary standard as the
+// contract addresses in config/swapContracts.ts. SwapRouter02's
+// ExactInputSingleParams deliberately has no `deadline` field - that's a
+// real difference from the original (v1) SwapRouter, not an omission.
+export const EXACT_INPUT_SINGLE_SELECTOR = ethers
+  .id('exactInputSingle((address,address,uint24,address,uint256,uint256,uint160))')
+  .slice(0, 10);
+const QUOTE_EXACT_INPUT_SINGLE_SELECTOR = ethers
+  .id('quoteExactInputSingle((address,address,uint256,uint24,uint160))')
+  .slice(0, 10);
 
 /**
  * Basis-points safety margin applied on top of the node's own eth_estimateGas
@@ -571,6 +585,214 @@ export class EvmProvider extends BaseMockProvider {
     }
 
     // Integer-safe ceiling buffer: ceil(estimated * (10000 + BPS) / 10000).
+    const bufferedNumerator = estimated * (BPS_DENOMINATOR + BigInt(ERC20_GAS_ESTIMATE_BUFFER_BPS));
+    const buffered = (bufferedNumerator + BPS_DENOMINATOR - 1n) / BPS_DENOMINATOR;
+
+    if (buffered <= 0n) {
+      throw new Error(`${this.chain} gas estimation failed: buffered gas limit is invalid`);
+    }
+
+    return buffered;
+  }
+
+  /**
+   * Single authoritative ERC-20 approve(address,uint256) calldata encoder -
+   * same one-encoder-for-preview-and-construction discipline as
+   * encodeErc20Transfer above. Callers are responsible for passing an
+   * EXACT amount, never a sentinel "infinite" value (e.g. max uint256) -
+   * this method does not reject a large value itself, since it has no way
+   * to know what "infinite" means for an arbitrary caller, but every
+   * caller in this codebase must only ever pass the exact swap amount.
+   */
+  static encodeErc20Approve(spender: string, amountBaseUnits: bigint): string {
+    if (!ethers.isAddress(spender)) {
+      throw new Error('ERC-20 approve encoding blocked: invalid spender address.');
+    }
+
+    if (amountBaseUnits < 0n) {
+      throw new Error('ERC-20 approve encoding blocked: amount must not be negative.');
+    }
+
+    const encoded = ethers.AbiCoder.defaultAbiCoder().encode(['address', 'uint256'], [spender, amountBaseUnits]);
+    return `${ERC20_APPROVE_SELECTOR}${encoded.slice(2)}`;
+  }
+
+  /**
+   * Single authoritative Uniswap V3 SwapRouter02 exactInputSingle calldata
+   * encoder. `recipient` must be the signer's own address - this wallet
+   * never constructs a swap that sends output tokens anywhere else.
+   */
+  static encodeExactInputSingle(params: {
+    tokenIn: string;
+    tokenOut: string;
+    fee: number;
+    recipient: string;
+    amountIn: bigint;
+    amountOutMinimum: bigint;
+    sqrtPriceLimitX96?: bigint;
+  }): string {
+    if (!ethers.isAddress(params.tokenIn) || !ethers.isAddress(params.tokenOut)) {
+      throw new Error('Swap encoding blocked: invalid token address.');
+    }
+
+    if (!ethers.isAddress(params.recipient)) {
+      throw new Error('Swap encoding blocked: invalid recipient address.');
+    }
+
+    if (params.amountIn <= 0n || params.amountOutMinimum <= 0n) {
+      throw new Error('Swap encoding blocked: amounts must be positive.');
+    }
+
+    const encoded = ethers.AbiCoder.defaultAbiCoder().encode(
+      ['tuple(address,address,uint24,address,uint256,uint256,uint160)'],
+      [[
+        params.tokenIn,
+        params.tokenOut,
+        params.fee,
+        params.recipient,
+        params.amountIn,
+        params.amountOutMinimum,
+        params.sqrtPriceLimitX96 ?? 0n,
+      ]]
+    );
+
+    return `${EXACT_INPUT_SINGLE_SELECTOR}${encoded.slice(2)}`;
+  }
+
+  /**
+   * Read-only on-chain quote via QuoterV2.quoteExactInputSingle, called
+   * through eth_call (never a transaction, never signed, never broadcast).
+   * QuoterV2 is deliberately not a `view` function on-chain (it uses
+   * revert-based returns internally for gas accounting reasons) but is
+   * still safe and standard to call this way - eth_call always simulates
+   * without committing state, regardless of the callee's own mutability
+   * declaration.
+   */
+  async quoteExactInputSingle(params: {
+    quoterAddress: string;
+    tokenIn: string;
+    tokenOut: string;
+    amountIn: bigint;
+    fee: number;
+  }): Promise<bigint> {
+    if (!this.rpcUrl) {
+      throw new Error(`${this.chain} quote blocked: RPC endpoint unavailable`);
+    }
+
+    if (!ethers.isAddress(params.quoterAddress) || !ethers.isAddress(params.tokenIn) || !ethers.isAddress(params.tokenOut)) {
+      throw new Error(`${this.chain} quote blocked: invalid address`);
+    }
+
+    if (params.amountIn <= 0n) {
+      throw new Error(`${this.chain} quote blocked: amount must be positive`);
+    }
+
+    const encodedParams = ethers.AbiCoder.defaultAbiCoder().encode(
+      ['tuple(address,address,uint256,uint24,uint160)'],
+      [[params.tokenIn, params.tokenOut, params.amountIn, params.fee, 0n]]
+    );
+    const data = `${QUOTE_EXACT_INPUT_SINGLE_SELECTOR}${encodedParams.slice(2)}`;
+
+    const result = await this.rpcCall('eth_call', [
+      { to: params.quoterAddress, data },
+      'latest',
+    ]);
+
+    if (typeof result !== 'string' || !/^0x[0-9a-fA-F]+$/.test(result)) {
+      throw new Error(`${this.chain} quote failed: RPC returned an invalid result`);
+    }
+
+    const [amountOut] = ethers.AbiCoder.defaultAbiCoder().decode(
+      ['uint256', 'uint160', 'uint32', 'uint256'],
+      result
+    );
+
+    if (amountOut <= 0n) {
+      throw new Error(`${this.chain} quote failed: quoted output amount is not positive`);
+    }
+
+    return amountOut as bigint;
+  }
+
+  /**
+   * Read-only ERC-20 allowance(address,address) check via eth_call.
+   * Used to decide whether an approve step can be skipped because a
+   * sufficient allowance already exists - never used to decide whether
+   * a swap is safe to broadcast (that's still SigningAuthorizationService
+   * and BroadcastAuthorizationService's job, unconditionally).
+   */
+  async getErc20Allowance(tokenContract: string, owner: string, spender: string): Promise<bigint> {
+    if (!this.rpcUrl) {
+      throw new Error(`${this.chain} allowance check blocked: RPC endpoint unavailable`);
+    }
+
+    if (!ethers.isAddress(tokenContract) || !ethers.isAddress(owner) || !ethers.isAddress(spender)) {
+      throw new Error(`${this.chain} allowance check blocked: invalid address`);
+    }
+
+    const selector = ethers.id('allowance(address,address)').slice(0, 10);
+    const encoded = ethers.AbiCoder.defaultAbiCoder().encode(['address', 'address'], [owner, spender]);
+    const data = `${selector}${encoded.slice(2)}`;
+
+    const result = await this.rpcCall('eth_call', [{ to: tokenContract, data }, 'latest']);
+
+    if (typeof result !== 'string' || !/^0x[0-9a-fA-F]+$/.test(result)) {
+      throw new Error(`${this.chain} allowance check failed: RPC returned an invalid result`);
+    }
+
+    const [allowance] = ethers.AbiCoder.defaultAbiCoder().decode(['uint256'], result);
+    return allowance as bigint;
+  }
+
+  /**
+   * Real eth_estimateGas for an ERC-20 approve or a Uniswap swap call,
+   * simulated against the exact transaction that will eventually be
+   * signed - same discipline as estimateErc20TransferGas above (fails
+   * closed on every malformed/unexpected RPC outcome, never falls back to
+   * a fixed/cached gas limit), generalized by an expected-selector check
+   * instead of being hardcoded to the transfer selector.
+   */
+  async estimateContractCallGas(from: string, to: string, data: string, expectedSelector: string): Promise<bigint> {
+    if (!this.rpcUrl) {
+      throw new Error(`${this.chain} gas estimation blocked: RPC endpoint unavailable`);
+    }
+
+    if (!ethers.isAddress(from) || !ethers.isAddress(to)) {
+      throw new Error(`${this.chain} gas estimation blocked: invalid address`);
+    }
+
+    if (!/^0x[0-9a-fA-F]+$/.test(data) || data.length < 10) {
+      throw new Error(`${this.chain} gas estimation blocked: malformed calldata`);
+    }
+
+    if (!data.toLowerCase().startsWith(expectedSelector.toLowerCase())) {
+      throw new Error(`${this.chain} gas estimation blocked: calldata does not match the expected call`);
+    }
+
+    const result = await this.rpcCall('eth_estimateGas', [
+      { from, to, value: '0x0', data },
+    ]);
+
+    if (typeof result !== 'string' || !/^0x[0-9a-fA-F]+$/.test(result)) {
+      throw new Error(`${this.chain} gas estimation failed: RPC returned an invalid gas quantity`);
+    }
+
+    let estimated: bigint;
+
+    try {
+      estimated = BigInt(result);
+    } catch {
+      throw new Error(`${this.chain} gas estimation failed: gas quantity could not be parsed`);
+    }
+
+    if (estimated <= 0n) {
+      throw new Error(`${this.chain} gas estimation failed: RPC returned a non-positive gas estimate`);
+    }
+
+    if (estimated > BigInt(Number.MAX_SAFE_INTEGER)) {
+      throw new Error(`${this.chain} gas estimation failed: gas estimate is implausibly large`);
+    }
+
     const bufferedNumerator = estimated * (BPS_DENOMINATOR + BigInt(ERC20_GAS_ESTIMATE_BUFFER_BPS));
     const buffered = (bufferedNumerator + BPS_DENOMINATOR - 1n) / BPS_DENOMINATOR;
 

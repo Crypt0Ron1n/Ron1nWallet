@@ -3,7 +3,7 @@ import type { TransactionIntent } from '../transactions/TransactionIntent';
 import type { NetworkState } from '../network/types';
 
 export type ChainAdapterId = SupportedChain;
-export type TransactionDraftKind = 'EVM_TRANSFER'|'EVM_ERC20_TRANSFER'|'UTXO_TRANSFER'|'SOLANA_TRANSFER'|'XRP_PAYMENT'|'STELLAR_PAYMENT'|'ALGORAND_PAYMENT';
+export type TransactionDraftKind = 'EVM_TRANSFER'|'EVM_ERC20_TRANSFER'|'EVM_ERC20_APPROVE'|'EVM_SWAP_EXACT_INPUT_SINGLE'|'UTXO_TRANSFER'|'SOLANA_TRANSFER'|'XRP_PAYMENT'|'STELLAR_PAYMENT'|'ALGORAND_PAYMENT';
 
 export type UnsignedTransactionDraft = {
   draftVersion: '1.1.0';

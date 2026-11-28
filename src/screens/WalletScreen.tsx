@@ -667,13 +667,17 @@ export default function WalletScreen() {
               <Text style={styles.actionCaption}>Checks & protection</Text>
             </TouchableOpacity>
 
-            <View style={[styles.actionCard, styles.actionCardDisabled]}>
-              <View style={[styles.actionIconBadge, { backgroundColor: `${Ron1nColors.muted}18` }]}>
-                <Ionicons name="swap-horizontal-outline" size={22} color={Ron1nColors.muted} />
+            <TouchableOpacity
+              style={styles.actionCard}
+              onPress={() => navigation.navigate('Swap')}
+              activeOpacity={0.85}
+            >
+              <View style={[styles.actionIconBadge, { backgroundColor: `${Ron1nColors.neonPurple}18` }]}>
+                <Ionicons name="swap-horizontal-outline" size={22} color={Ron1nColors.neonPurple} />
               </View>
-              <Text style={[styles.actionTitle, { color: Ron1nColors.muted }]}>SWAP</Text>
-              <Text style={styles.actionCaption}>Coming soon</Text>
-            </View>
+              <Text style={[styles.actionTitle, { color: Ron1nColors.neonPurple }]}>SWAP</Text>
+              <Text style={styles.actionCaption}>Token-to-token, on-chain</Text>
+            </TouchableOpacity>
 
             <View style={[styles.actionCard, styles.actionCardDisabled]}>
               <View style={[styles.actionIconBadge, { backgroundColor: `${Ron1nColors.muted}18` }]}>

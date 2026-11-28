@@ -9,7 +9,7 @@ import type { NetworkState } from '../network/types';
 import { AssetAmountService } from '../assets/AssetAmountService';
 import { litecoinNetwork } from '../crypto/litecoinNetwork';
 import { ProviderFactory } from '../providers/ProviderFactory';
-import { EvmProvider } from '../providers/EvmProvider';
+import { EvmProvider, ERC20_APPROVE_SELECTOR, EXACT_INPUT_SINGLE_SELECTOR } from '../providers/EvmProvider';
 import type { ChainAdapter, ChainAdapterContext, UnsignedTransactionDraft } from './types';
 
 function utxoNetwork(chain: 'BITCOIN' | 'LITECOIN') {
@@ -38,6 +38,41 @@ function requireAvailable(s:NetworkState,chain:string){if(s.status==='UNAVAILABL
 
 const evm:ChainAdapter={chain:'EVM',validateRecipient:v=>ethers.isAddress(v),async buildDraft({intent,networkState}:ChainAdapterContext){
  requireAvailable(networkState,'EVM'); if(!this.validateRecipient(intent.to))throw new Error('Invalid EVM recipient address.');
+
+ // Swap (R1 of the approved Swap plan): intent.to is the spender (APPROVE)
+ // or the router (SWAP) rather than a payment recipient - both still pass
+ // validateRecipient above since both are real contract addresses.
+ // Quote/amountOutMinimum are computed by the caller (SwapScreen, at
+ // review time) and passed through as pre-resolved metadata; this adapter
+ // only encodes exactly what it's given, same "never re-derive what was
+ // already reviewed" discipline as the ERC-20 transfer gas path below.
+ if(intent.metadata?.swapAction==='APPROVE'){
+  if(!intent.asset.tokenContract||intent.asset.decimals===undefined)throw new Error('Approve construction blocked: token contract and decimals are unresolved.');
+  const spender=requireField(intent.metadata.approveSpender,'approveSpender','EVM');
+  if(!ethers.isAddress(spender))throw new Error('Approve construction blocked: invalid spender address.');
+  const amount=AssetAmountService.decimalToBaseUnits(intent.amount,intent.asset.decimals);
+  const data=EvmProvider.encodeErc20Approve(spender,amount);
+  const provider=ProviderFactory.getProvider(intent.asset.symbol);
+  if(!(provider instanceof EvmProvider))throw new Error('Approve construction blocked: no EVM provider is configured for this token.');
+  const gasLimit=await provider.estimateContractCallGas(intent.from,intent.asset.tokenContract,data,ERC20_APPROVE_SELECTOR);
+  return createDraft(intent,'EVM_ERC20_APPROVE',{type:'legacy',chainId:requireField(networkState.chainId,'chainId','EVM'),nonce:requireField(networkState.nonce,'nonce','EVM'),to:intent.asset.tokenContract,value:'0',gasLimit:gasLimit.toString(),gasPrice:requireField(networkState.gasPriceBaseUnits,'gasPriceBaseUnits','EVM'),data,tokenContract:intent.asset.tokenContract,spender,approveAmountBaseUnits:amount.toString()});
+ }
+
+ if(intent.metadata?.swapAction==='SWAP'){
+  if(!intent.asset.tokenContract||intent.asset.decimals===undefined)throw new Error('Swap construction blocked: tokenIn contract and decimals are unresolved.');
+  const tokenOut=requireField(intent.metadata.tokenOut,'tokenOut','EVM');
+  const feeTier=Number(requireField(intent.metadata.feeTier,'feeTier','EVM'));
+  const amountOutMinimum=BigInt(requireField(intent.metadata.amountOutMinimumBaseUnits,'amountOutMinimumBaseUnits','EVM'));
+  if(!ethers.isAddress(tokenOut))throw new Error('Swap construction blocked: invalid tokenOut address.');
+  if(!Number.isInteger(feeTier)||feeTier<=0)throw new Error('Swap construction blocked: invalid fee tier.');
+  const amountIn=AssetAmountService.decimalToBaseUnits(intent.amount,intent.asset.decimals);
+  const data=EvmProvider.encodeExactInputSingle({tokenIn:intent.asset.tokenContract,tokenOut,fee:feeTier,recipient:intent.from,amountIn,amountOutMinimum});
+  const provider=ProviderFactory.getProvider(intent.asset.symbol);
+  if(!(provider instanceof EvmProvider))throw new Error('Swap construction blocked: no EVM provider is configured for this token.');
+  const gasLimit=await provider.estimateContractCallGas(intent.from,intent.to,data,EXACT_INPUT_SINGLE_SELECTOR);
+  return createDraft(intent,'EVM_SWAP_EXACT_INPUT_SINGLE',{type:'legacy',chainId:requireField(networkState.chainId,'chainId','EVM'),nonce:requireField(networkState.nonce,'nonce','EVM'),to:intent.to,value:'0',gasLimit:gasLimit.toString(),gasPrice:requireField(networkState.gasPriceBaseUnits,'gasPriceBaseUnits','EVM'),data,tokenIn:intent.asset.tokenContract,tokenOut,feeTier,amountInBaseUnits:amountIn.toString(),amountOutMinimumBaseUnits:amountOutMinimum.toString(),recipient:intent.from});
+ }
+
  if(intent.amountUnit==='TOKEN'){
   if(!intent.asset.tokenContract||intent.asset.decimals===undefined)throw new Error('EVM token construction blocked: token contract and decimals are unresolved.');
   const amount=AssetAmountService.decimalToBaseUnits(intent.amount,intent.asset.decimals);

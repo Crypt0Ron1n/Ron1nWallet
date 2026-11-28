@@ -211,10 +211,16 @@ export default function SyndicateScreen() {
 
   const recentActivity = activities.slice(0, 5);
 
-  const openSend = () => navigation.navigate('Shogun', { screen: 'Send' });
-  const openWallet = () => navigation.navigate('Shogun', { screen: 'Wallet' });
+  // Flat route names - Syndicate, Wallet, Send, Security, AssetProtection,
+  // Swap, etc. are all siblings in the same single Tab.Navigator now (see
+  // App.tsx). The old `navigate('Shogun', { screen: 'Send' })` nested-
+  // navigator syntax stopped resolving once the separate Shogun tab
+  // navigator was merged into this one.
+  const openSend = () => navigation.navigate('Send');
+  const openWallet = () => navigation.navigate('Wallet');
   const openSecurity = () => navigation.navigate('Security');
-  const openAssetProtection = () => navigation.navigate('Shogun', { screen: 'AssetProtection' });
+  const openAssetProtection = () => navigation.navigate('AssetProtection');
+  const openSwap = () => navigation.navigate('Swap');
 
   return (
     <Ron1nScreen>
@@ -275,7 +281,7 @@ export default function SyndicateScreen() {
             icon="swap-horizontal-outline"
             label="SWAP"
             color={Ron1nColors.purple}
-            disabled
+            onPress={openSwap}
           />
           <QuickAction
             icon="card-outline"
