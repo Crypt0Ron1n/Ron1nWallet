@@ -745,6 +745,35 @@ export class EvmProvider extends BaseMockProvider {
   }
 
   /**
+   * Read-only ERC-20 balanceOf(address) check via eth_call. Native ETH
+   * supply its own balance via getBalance() (eth_getBalance) above - this
+   * is only for ERC-20 tokens (e.g. WETH), which getBalance() does not
+   * and has never covered.
+   */
+  async getErc20TokenBalance(tokenContract: string, owner: string): Promise<bigint> {
+    if (!this.rpcUrl) {
+      throw new Error(`${this.chain} token balance check blocked: RPC endpoint unavailable`);
+    }
+
+    if (!ethers.isAddress(tokenContract) || !ethers.isAddress(owner)) {
+      throw new Error(`${this.chain} token balance check blocked: invalid address`);
+    }
+
+    const selector = ethers.id('balanceOf(address)').slice(0, 10);
+    const encoded = ethers.AbiCoder.defaultAbiCoder().encode(['address'], [owner]);
+    const data = `${selector}${encoded.slice(2)}`;
+
+    const result = await this.rpcCall('eth_call', [{ to: tokenContract, data }, 'latest']);
+
+    if (typeof result !== 'string' || !/^0x[0-9a-fA-F]+$/.test(result)) {
+      throw new Error(`${this.chain} token balance check failed: RPC returned an invalid result`);
+    }
+
+    const [balance] = ethers.AbiCoder.defaultAbiCoder().decode(['uint256'], result);
+    return balance as bigint;
+  }
+
+  /**
    * Real eth_estimateGas for an ERC-20 approve or a Uniswap swap call,
    * simulated against the exact transaction that will eventually be
    * signed - same discipline as estimateErc20TransferGas above (fails
