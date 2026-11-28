@@ -14,6 +14,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import { LinearGradient } from 'expo-linear-gradient';
+import * as Clipboard from 'expo-clipboard';
 
 import ManualSyncConsentModal from '../components/ManualSyncConsentModal';
 import { PrivacyModeService } from '../services/PrivacyModeService';
@@ -46,7 +47,7 @@ import { VaultService } from '../services/VaultService';
 import { WalletService } from '../services/WalletService';
 import { ReceiveIdentityService } from '../services/identity/ReceiveIdentityService';
 import type { SupportedChain } from '../services/crypto/types';
-import { Ron1nColors, Ron1nGlass, Ron1nGradients, Ron1nRadii } from '../theme/ron1nTheme';
+import { Ron1nColors, Ron1nGlass, Ron1nGradients, Ron1nMonospace, Ron1nRadii } from '../theme/ron1nTheme';
 
 type WalletAsset = {
   symbol: string;
@@ -494,6 +495,11 @@ export default function WalletScreen() {
     setRotationTarget({ symbol: asset.symbol, address: currentAddress });
   };
 
+  const copyPrimaryAddress = async () => {
+    if (!assets[0]) return;
+    await Clipboard.setStringAsync(assets[0].address);
+  };
+
   const renderSyncStatus = () => {
     if (!lastSyncedAt && syncIssues.length === 0) return null;
 
@@ -556,25 +562,6 @@ export default function WalletScreen() {
             title="SHOGUN WALLET"
             subtitle="RON1N SECURITY LAYER"
             accent="gold"
-            rightActions={
-              <>
-                <TouchableOpacity
-                  onPress={() => void loadWalletAssets()}
-                  style={styles.headerButton}
-                  activeOpacity={0.8}
-                >
-                  <Ionicons name="refresh-outline" size={20} color={Ron1nColors.white} />
-                </TouchableOpacity>
-
-                <TouchableOpacity
-                  onPress={() => navigation.navigate('Settings')}
-                  style={styles.headerButton}
-                  activeOpacity={0.8}
-                >
-                  <Ionicons name="settings-outline" size={20} color={Ron1nColors.white} />
-                </TouchableOpacity>
-              </>
-            }
           />
 
           <LinearGradient
@@ -583,7 +570,23 @@ export default function WalletScreen() {
             end={{ x: 1, y: 1 }}
             style={styles.heroCard}
           >
-            <Text style={styles.heroKicker}>TOTAL BALANCE</Text>
+            <View style={styles.heroTopRow}>
+              <Text style={styles.heroKicker}>TOTAL BALANCE</Text>
+
+              {assets[0] ? (
+                <TouchableOpacity
+                  onPress={() => void copyPrimaryAddress()}
+                  style={styles.addressPill}
+                  activeOpacity={0.8}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Copy ${assets[0].symbol} address`}
+                >
+                  <Text style={styles.addressPillText}>{shortAddress(assets[0].address)}</Text>
+                  <Ionicons name="copy-outline" size={12} color={Ron1nColors.neonGreen} />
+                </TouchableOpacity>
+              ) : null}
+            </View>
+
             <Text style={styles.heroBalance}>
               {totalBalanceUsd === null
                 ? '— — —'
@@ -625,9 +628,14 @@ export default function WalletScreen() {
               onPress={() => navigation.navigate('Send')}
               activeOpacity={0.85}
             >
-              <View style={[styles.actionIconBadge, { backgroundColor: `${Ron1nColors.white}18` }]}>
+              <LinearGradient
+                colors={Ron1nGradients.primaryButton}
+                start={{ x: 0, y: 0 }}
+                end={{ x: 1, y: 1 }}
+                style={styles.actionIconBadge}
+              >
                 <Ionicons name="arrow-up-circle-outline" size={22} color={Ron1nColors.white} />
-              </View>
+              </LinearGradient>
               <Text style={styles.actionTitle}>SEND</Text>
               <Text style={styles.actionCaption}>Review, then approve</Text>
             </TouchableOpacity>
@@ -674,41 +682,6 @@ export default function WalletScreen() {
               <Text style={[styles.actionTitle, { color: Ron1nColors.muted }]}>CARD</Text>
               <Text style={styles.actionCaption}>Coming soon</Text>
             </View>
-          </View>
-
-          <View style={styles.modeRow}>
-            <View style={styles.modeText}>
-              <View
-                style={[
-                  styles.modeDot,
-                  { backgroundColor: privacyMode ? Ron1nColors.green : Ron1nColors.gold },
-                ]}
-              />
-              <View>
-                <Text style={styles.modeTitle}>
-                  {privacyMode ? 'PRIVACY MODE ON' : 'LIVE SYNC AVAILABLE'}
-                </Text>
-                <Text style={styles.modeCaption}>
-                  {lastSyncedAt
-                    ? `Last updated ${new Date(lastSyncedAt).toLocaleTimeString()}`
-                    : privacyMode
-                      ? 'Your balances stay local until you turn this off.'
-                      : 'Syncing automatically in the background.'}
-                </Text>
-              </View>
-            </View>
-
-            <TouchableOpacity
-              onPress={togglePrivacyMode}
-              style={styles.modeToggle}
-              activeOpacity={0.85}
-            >
-              <Ionicons
-                name={privacyMode ? 'eye-off-outline' : 'eye-outline'}
-                size={19}
-                color={privacyMode ? Ron1nColors.green : Ron1nColors.gold}
-              />
-            </TouchableOpacity>
           </View>
 
           <View style={styles.sectionHeader}>
@@ -797,6 +770,48 @@ export default function WalletScreen() {
               </Text>
             </View>
           </View>
+
+          <View style={styles.controlsRow}>
+            <TouchableOpacity
+              onPress={togglePrivacyMode}
+              style={styles.controlPill}
+              activeOpacity={0.85}
+              accessibilityRole="button"
+              accessibilityLabel="Toggle balance privacy"
+            >
+              <Ionicons
+                name={privacyMode ? 'eye-off-outline' : 'eye-outline'}
+                size={16}
+                color={privacyMode ? Ron1nColors.neonGreen : Ron1nColors.gold}
+              />
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              onPress={() => void loadWalletAssets()}
+              style={styles.controlPill}
+              activeOpacity={0.85}
+              accessibilityRole="button"
+              accessibilityLabel="Refresh wallet assets"
+            >
+              <Ionicons name="refresh-outline" size={16} color={Ron1nColors.white} />
+            </TouchableOpacity>
+
+            <View style={styles.controlCaption}>
+              <View
+                style={[
+                  styles.modeDot,
+                  { backgroundColor: privacyMode ? Ron1nColors.green : Ron1nColors.gold },
+                ]}
+              />
+              <Text style={styles.controlCaptionText}>
+                {privacyMode
+                  ? 'PRIVACY MODE ON'
+                  : lastSyncedAt
+                    ? `Updated ${new Date(lastSyncedAt).toLocaleTimeString()}`
+                    : 'LIVE SYNC AVAILABLE'}
+              </Text>
+            </View>
+          </View>
         </ScrollView>
 
         <ManualSyncConsentModal
@@ -857,16 +872,6 @@ const styles = StyleSheet.create({
     fontWeight: '900',
     letterSpacing: 2.2,
   },
-  headerButton: {
-    width: 40,
-    height: 40,
-    borderRadius: 13,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: Ron1nColors.sapphireSurfaceLight,
-    borderWidth: 1,
-    borderColor: Ron1nGlass.borderSky,
-  },
   heroCard: {
     borderRadius: Ron1nRadii.hero,
     padding: 22,
@@ -879,11 +884,32 @@ const styles = StyleSheet.create({
     shadowRadius: 16,
     elevation: 6,
   },
+  heroTopRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
   heroKicker: {
     color: Ron1nColors.gray,
     fontSize: 9,
     fontWeight: '900',
     letterSpacing: 2.5,
+  },
+  addressPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    backgroundColor: `${Ron1nColors.obsidian}B3`,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: Ron1nGlass.borderSky,
+    borderRadius: Ron1nRadii.pill,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+  },
+  addressPillText: {
+    color: Ron1nColors.gray,
+    fontSize: 10,
+    fontFamily: Ron1nMonospace.fontFamily,
   },
   heroBalance: {
     color: Ron1nColors.white,
@@ -945,8 +971,8 @@ const styles = StyleSheet.create({
     borderColor: Ron1nGlass.borderSky,
   },
   actionPrimary: {
-    backgroundColor: `${Ron1nColors.purple}18`,
-    borderColor: `${Ron1nColors.purple}55`,
+    backgroundColor: `${Ron1nColors.neonPurple}18`,
+    borderColor: `${Ron1nColors.neonPurple}55`,
   },
   actionCardDisabled: {
     opacity: 0.55,
@@ -971,47 +997,44 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     marginTop: 4,
   },
-  modeRow: {
-    minHeight: 62,
-    borderRadius: 18,
-    paddingHorizontal: 13,
-    marginBottom: 20,
+  controlsRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
+    gap: 8,
+    marginTop: 16,
+  },
+  controlPill: {
+    width: 34,
+    height: 34,
+    borderRadius: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
     backgroundColor: Ron1nColors.sapphireSurface,
-    borderWidth: 1,
+    borderWidth: StyleSheet.hairlineWidth,
     borderColor: Ron1nGlass.borderSky,
   },
-  modeText: {
+  controlCaption: {
     flexDirection: 'row',
     alignItems: 'center',
     flex: 1,
+    minHeight: 34,
+    paddingHorizontal: 12,
+    borderRadius: 12,
+    backgroundColor: Ron1nColors.sapphireSurface,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: Ron1nGlass.borderSky,
   },
   modeDot: {
     width: 8,
     height: 8,
     borderRadius: 99,
-    marginRight: 10,
+    marginRight: 9,
   },
-  modeTitle: {
-    color: Ron1nColors.white,
+  controlCaptionText: {
+    color: Ron1nColors.gray,
     fontSize: 9,
-    fontWeight: '900',
-    letterSpacing: 1.2,
-  },
-  modeCaption: {
-    color: Ron1nColors.muted,
-    fontSize: 8,
-    marginTop: 3,
-  },
-  modeToggle: {
-    width: 38,
-    height: 38,
-    borderRadius: 12,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: Ron1nColors.sapphireSurface,
+    fontWeight: '800',
+    letterSpacing: 0.8,
   },
   sectionHeader: {
     flexDirection: 'row',

@@ -62,6 +62,14 @@ export const Ron1nGradients = {
   /** Sapphire restyle: page background (replaces the purple-tinted `app`
    * gradient on screens using the new sapphire base). */
   sapphireApp: ['#030816', '#061028', '#030816'] as const,
+  /** Sapphire restyle: page background as a true radial gradient (center
+   * obsidian, edge abyss, matching the reference's `radial-gradient(circle
+   * at 50% 0%, ...)`) - defined once here so no screen builds its own SVG
+   * gradient stops inline. Consumed by Ron1nRadialBackground. */
+  sapphireRadialStops: [
+    { offset: '0%', color: Ron1nColors.obsidian },
+    { offset: '100%', color: Ron1nColors.abyss },
+  ] as const,
   /** Sapphire restyle: static hero-card fill - no animated gradient border,
    * per the brief's "static gradient fill" rule. */
   sapphireHero: ['#0F2352', '#061028'] as const,
