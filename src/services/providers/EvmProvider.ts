@@ -27,6 +27,16 @@ export const EXACT_INPUT_SINGLE_SELECTOR = ethers
 // atomic without a separate unwrap transaction.
 export const UNWRAP_WETH9_SELECTOR = ethers.id('unwrapWETH9(uint256,address)').slice(0, 10);
 export const MULTICALL_SELECTOR = ethers.id('multicall(bytes[])').slice(0, 10);
+
+// WETH9's own withdraw(uint256) - verified against the canonical WETH9
+// source (standard across every deployment, including the mainnet one
+// already verified in config/swapContracts.ts): burns msg.sender's own
+// WETH balance and sends that much native ETH back to msg.sender
+// directly (no recipient parameter - it always pays the caller). Used
+// ONLY for standalone recovery of WETH sitting in the user's own wallet
+// (WethRecoveryService) - never part of a swap leg, which instead uses
+// the router's unwrapWETH9 above on WETH the router itself is holding.
+export const WETH_WITHDRAW_SELECTOR = ethers.id('withdraw(uint256)').slice(0, 10);
 const QUOTE_EXACT_INPUT_SINGLE_SELECTOR = ethers
   .id('quoteExactInputSingle((address,address,uint256,uint24,uint160))')
   .slice(0, 10);
@@ -714,6 +724,20 @@ export class EvmProvider extends BaseMockProvider {
 
     const encoded = ethers.AbiCoder.defaultAbiCoder().encode(['bytes[]'], [calls]);
     return `${MULTICALL_SELECTOR}${encoded.slice(2)}`;
+  }
+
+  /**
+   * Single authoritative WETH9.withdraw(uint256) calldata encoder - see
+   * WETH_WITHDRAW_SELECTOR's comment for why this is distinct from the
+   * router's unwrapWETH9.
+   */
+  static encodeWethWithdraw(amountBaseUnits: bigint): string {
+    if (amountBaseUnits <= 0n) {
+      throw new Error('WETH withdraw encoding blocked: amount must be positive.');
+    }
+
+    const encoded = ethers.AbiCoder.defaultAbiCoder().encode(['uint256'], [amountBaseUnits]);
+    return `${WETH_WITHDRAW_SELECTOR}${encoded.slice(2)}`;
   }
 
   /**

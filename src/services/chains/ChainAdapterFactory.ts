@@ -9,7 +9,7 @@ import type { NetworkState } from '../network/types';
 import { AssetAmountService } from '../assets/AssetAmountService';
 import { litecoinNetwork } from '../crypto/litecoinNetwork';
 import { ProviderFactory } from '../providers/ProviderFactory';
-import { EvmProvider, ERC20_APPROVE_SELECTOR, EXACT_INPUT_SINGLE_SELECTOR, MULTICALL_SELECTOR } from '../providers/EvmProvider';
+import { EvmProvider, ERC20_APPROVE_SELECTOR, EXACT_INPUT_SINGLE_SELECTOR, MULTICALL_SELECTOR, WETH_WITHDRAW_SELECTOR } from '../providers/EvmProvider';
 import type { ChainAdapter, ChainAdapterContext, UnsignedTransactionDraft } from './types';
 
 function utxoNetwork(chain: 'BITCOIN' | 'LITECOIN') {
@@ -56,6 +56,21 @@ const evm:ChainAdapter={chain:'EVM',validateRecipient:v=>ethers.isAddress(v),asy
   if(!(provider instanceof EvmProvider))throw new Error('Approve construction blocked: no EVM provider is configured for this token.');
   const gasLimit=await provider.estimateContractCallGas(intent.from,intent.asset.tokenContract,data,ERC20_APPROVE_SELECTOR);
   return createDraft(intent,'EVM_ERC20_APPROVE',{type:'legacy',chainId:requireField(networkState.chainId,'chainId','EVM'),nonce:requireField(networkState.nonce,'nonce','EVM'),to:intent.asset.tokenContract,value:'0',gasLimit:gasLimit.toString(),gasPrice:requireField(networkState.gasPriceBaseUnits,'gasPriceBaseUnits','EVM'),data,tokenContract:intent.asset.tokenContract,spender,approveAmountBaseUnits:amount.toString()});
+ }
+
+ if(intent.metadata?.swapAction==='WETH_WITHDRAW'){
+  // Manual WETH recovery (docs/native-eth-swap-plan.md S10) - standalone,
+  // never part of a swap plan/intent. Calls WETH9 itself (intent.to must
+  // be the WETH contract, not a router), burning the signer's own WETH
+  // balance and paying them native ETH directly.
+  if(!intent.asset.tokenContract||intent.asset.decimals===undefined)throw new Error('WETH withdraw construction blocked: token contract and decimals are unresolved.');
+  if(intent.to.toLowerCase()!==intent.asset.tokenContract.toLowerCase())throw new Error('WETH withdraw construction blocked: target is not the WETH contract.');
+  const amount=AssetAmountService.decimalToBaseUnits(intent.amount,intent.asset.decimals);
+  const data=EvmProvider.encodeWethWithdraw(amount);
+  const provider=ProviderFactory.getProvider(intent.asset.symbol);
+  if(!(provider instanceof EvmProvider))throw new Error('WETH withdraw construction blocked: no EVM provider is configured.');
+  const gasLimit=await provider.estimateContractCallGas(intent.from,intent.asset.tokenContract,data,WETH_WITHDRAW_SELECTOR);
+  return createDraft(intent,'EVM_WETH_WITHDRAW',{type:'legacy',chainId:requireField(networkState.chainId,'chainId','EVM'),nonce:requireField(networkState.nonce,'nonce','EVM'),to:intent.asset.tokenContract,value:'0',gasLimit:gasLimit.toString(),gasPrice:requireField(networkState.gasPriceBaseUnits,'gasPriceBaseUnits','EVM'),data,tokenContract:intent.asset.tokenContract,withdrawAmountBaseUnits:amount.toString()});
  }
 
  if(intent.metadata?.swapAction==='SWAP'){
