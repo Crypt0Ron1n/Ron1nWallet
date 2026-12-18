@@ -36,3 +36,16 @@ jobs:
             if (!result.passed) process.exitCode = 1;
           }
           NODE
+      - name: Compile offline ERC20 validation tests
+        run: npx --no-install tsc --strict --skipLibCheck --target ES2022 --module commonjs --moduleResolution node --esModuleInterop --outDir /tmp/ron1n-erc20-tests src/services/transactions/Erc20OfflineValidation.selfTest.ts
+      - name: Execute offline ERC20 validation tests
+        env:
+          NODE_PATH: ${{ github.workspace }}/node_modules
+        run: |
+          node <<'NODE'
+          const { Erc20OfflineValidationSelfTestService } = require('/tmp/ron1n-erc20-tests/services/transactions/Erc20OfflineValidation.selfTest.js');
+          Erc20OfflineValidationSelfTestService.run().then(result => {
+            for (const check of result.checks) console.log(check.passed ? 'PASS' : 'FAIL', check.name, check.detail);
+            if (!result.passed) process.exitCode = 1;
+          }).catch(error => { console.error(error); process.exitCode = 1; });
+          NODE
