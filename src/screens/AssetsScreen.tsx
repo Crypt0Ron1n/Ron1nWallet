@@ -1,6 +1,5 @@
 import React from 'react';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { StyleSheet, Text, View } from 'react-native';
 
 import Ron1nScreen from '../components/Ron1nScreen';
 import Ron1nCard from '../components/Ron1nCard';
@@ -45,8 +44,6 @@ function AssetRow({ asset }: { asset: Ron1nAssetConfig }) {
 export default function AssetsScreen() {
   return (
     <Ron1nScreen>
-      <SafeAreaView>
-        <ScrollView showsVerticalScrollIndicator={false}>
           <Ron1nScreenHeader
             title="ASSET LAYER"
             subtitle="Your assets remain yours — Ron1n adds security visibility"
@@ -90,9 +87,6 @@ export default function AssetsScreen() {
             </View>
           </Ron1nCard>
 
-          <View style={styles.bottomSpace} />
-        </ScrollView>
-      </SafeAreaView>
     </Ron1nScreen>
   );
 }
@@ -151,8 +145,5 @@ const styles = StyleSheet.create({
     ...Ron1nTypography.caption,
     color: Ron1nColors.muted,
     flex: 1,
-  },
-  bottomSpace: {
-    height: 110,
   },
 });

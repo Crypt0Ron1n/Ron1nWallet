@@ -5,9 +5,7 @@ import {
   View,
   TouchableOpacity,
   Alert,
-  ScrollView,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
 import * as LocalAuthentication from 'expo-local-authentication';
 
 import Ron1nScreen from '../components/Ron1nScreen';
@@ -69,8 +67,6 @@ export default function RecoveryRevealScreen({ onBack }: Props) {
 
   return (
     <Ron1nScreen>
-      <SafeAreaView style={styles.safe}>
-        <ScrollView contentContainerStyle={styles.container} showsVerticalScrollIndicator={false}>
           <Text style={styles.title}>VAULT BACKUP</Text>
           <Text style={styles.subtitle}>
             BIOMETRIC-GATED RECOVERY ACCESS // ZERO-KNOWLEDGE LAYER
@@ -116,22 +112,17 @@ export default function RecoveryRevealScreen({ onBack }: Props) {
           <TouchableOpacity style={styles.backButton} onPress={onBack}>
             <Text style={styles.backButtonText}>RETURN TO SETTINGS</Text>
           </TouchableOpacity>
-        </ScrollView>
-      </SafeAreaView>
     </Ron1nScreen>
   );
 }
 
 const styles = StyleSheet.create({
-  safe: { flex: 1 },
-  container: { padding: 16, paddingBottom: 60 },
   title: {
     color: Ron1nColors.gold,
     fontSize: 22,
     fontWeight: '900',
     letterSpacing: 3,
     textAlign: 'center',
-    fontFamily: 'KatakanaStyle',
   },
   subtitle: {
     color: Ron1nColors.green,
@@ -140,7 +131,6 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     marginTop: 6,
     marginBottom: 20,
-    fontFamily: 'KatakanaStyle',
   },
   warningTitle: {
     color: Ron1nColors.danger,
@@ -148,7 +138,6 @@ const styles = StyleSheet.create({
     fontWeight: '900',
     letterSpacing: 2,
     marginBottom: 8,
-    fontFamily: 'KatakanaStyle',
   },
   warningText: {
     color: Ron1nColors.gray,
@@ -174,7 +163,6 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontWeight: '900',
     letterSpacing: 2,
-    fontFamily: 'KatakanaStyle',
   },
   phraseContainer: { marginVertical: 16 },
   sectionLabel: {
@@ -183,7 +171,6 @@ const styles = StyleSheet.create({
     fontWeight: '900',
     letterSpacing: 2,
     marginBottom: 10,
-    fontFamily: 'KatakanaStyle',
   },
   wordGrid: {
     flexDirection: 'row',
@@ -225,7 +212,6 @@ const styles = StyleSheet.create({
     fontSize: 11,
     fontWeight: '900',
     letterSpacing: 2,
-    fontFamily: 'KatakanaStyle',
   },
   backButton: {
     paddingVertical: 14,
@@ -237,6 +223,5 @@ const styles = StyleSheet.create({
     fontSize: 10,
     fontWeight: '900',
     letterSpacing: 2,
-    fontFamily: 'KatakanaStyle',
   },
 });

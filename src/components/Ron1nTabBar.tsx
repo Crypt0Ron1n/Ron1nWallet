@@ -1,15 +1,15 @@
-import React from 'react';
+import React, { useState } from 'react';
 import {
-  Platform,
-  ScrollView,
   StyleSheet,
   Text,
   TouchableOpacity,
   View,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import Ron1nTabIndicator from './Ron1nTabIndicator';
 
-import { Ron1nColors, Ron1nGlass, ron1nGlow } from '../theme/ron1nTheme';
+import { Ron1nColors, Ron1nGlass } from '../theme/ron1nTheme';
 
 type Props = {
   state: any;
@@ -47,21 +47,18 @@ const iconMap: Record<
 // and is still reachable from in-screen buttons (e.g. Wallet's SECURITY
 // action), so it is intentionally not duplicated in this inner bar.
 const BAR_ROUTE_NAMES = ['Wallet', 'Send', 'Activity', 'Settings'];
-const ITEM_WIDTH = 76;
 
 export default function Ron1nTabBar({ state, descriptors, navigation }: Props) {
+  const [layout, setLayout] = useState({ width: 0, height: 0 });
   const allRoutes = state.routes as any[];
   const barRoutes = allRoutes.filter((route) => BAR_ROUTE_NAMES.includes(route.name));
   const activeRoute = allRoutes[state.index];
+  const selectedIndex = barRoutes.findIndex((route) => route.key === activeRoute?.key);
 
   return (
-    <View style={styles.wrap}>
-      <View style={styles.bar}>
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          contentContainerStyle={styles.scrollContent}
-        >
+    <SafeAreaView edges={['bottom', 'left', 'right']} style={styles.wrap}>
+      <View style={styles.bar} onLayout={(event) => { const { width, height } = event.nativeEvent.layout; setLayout({ width, height }); }}>
+          <Ron1nTabIndicator index={selectedIndex} itemWidth={Math.max(0, layout.width - 2 * StyleSheet.hairlineWidth) / Math.max(1, barRoutes.length)} height={Math.max(0, layout.height - 8 - 2 * StyleSheet.hairlineWidth)} />
           {barRoutes.map((route: any) => {
             const focused = route.key === activeRoute?.key;
             const options = descriptors[route.key]?.options || {};
@@ -90,24 +87,20 @@ export default function Ron1nTabBar({ state, descriptors, navigation }: Props) {
                 accessibilityLabel={String(label)}
                 accessibilityState={{ selected: focused }}
                 onPress={onPress}
-                style={[
-                  styles.item,
-                  focused && styles.itemActive,
-                  focused ? ron1nGlow(Ron1nColors.neonPurple, 'sm', { includeElevation: false }) : null,
-                ]}
+                style={[styles.item, focused && layout.width === 0 && styles.initialActive]}
                 activeOpacity={0.8}
               >
                 <Ionicons
                   name={focused ? icons.active : icons.inactive}
-                  size={19}
-                  color={focused ? Ron1nColors.neonPurple : Ron1nColors.muted}
+                  size={21}
+                  color={focused ? Ron1nColors.neonPurple : Ron1nColors.gray}
                 />
 
                 <Text
                   numberOfLines={1}
                   style={[
                     styles.label,
-                    { color: focused ? Ron1nColors.white : Ron1nColors.muted },
+                    { color: focused ? Ron1nColors.white : Ron1nColors.gray },
                   ]}
                 >
                   {String(label).toUpperCase()}
@@ -115,52 +108,43 @@ export default function Ron1nTabBar({ state, descriptors, navigation }: Props) {
               </TouchableOpacity>
             );
           })}
-        </ScrollView>
       </View>
-    </View>
+    </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
   wrap: {
-    position: 'absolute',
-    left: 8,
-    right: 8,
-    bottom: Platform.OS === 'ios' ? 10 : 8,
+    backgroundColor: Ron1nColors.abyss,
+    paddingHorizontal: 10,
+    paddingTop: 4,
+    paddingBottom: 6,
   },
   bar: {
-    height: 60,
+    minHeight: 60,
     borderRadius: 18,
-    borderWidth: 1,
+    borderWidth: StyleSheet.hairlineWidth,
     borderColor: Ron1nGlass.borderSkyStrong,
-    backgroundColor: `${Ron1nColors.sapphireModal}E0`,
-    justifyContent: 'center',
-    ...ron1nGlow(Ron1nColors.purple, 'sm'),
-  },
-  scrollContent: {
-    paddingHorizontal: 8,
-    alignItems: 'center',
+    backgroundColor: Ron1nColors.sapphireModal,
+    flexDirection: 'row',
+    alignItems: 'stretch',
+    overflow: 'hidden',
   },
   item: {
-    width: ITEM_WIDTH,
-    height: 46,
-    marginHorizontal: 5,
+    flex: 1,
+    minWidth: 0,
+    minHeight: 58,
     borderRadius: 13,
     alignItems: 'center',
     justifyContent: 'center',
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: Ron1nGlass.borderSky,
-    backgroundColor: Ron1nColors.sapphireSurface,
+    paddingHorizontal: 2,
   },
-  itemActive: {
-    backgroundColor: `${Ron1nColors.neonPurple}2E`,
-    borderColor: `${Ron1nColors.neonPurple}BF`,
-  },
+  initialActive: { backgroundColor: `${Ron1nColors.neonPurple}23` },
   label: {
-    marginTop: 3,
-    fontSize: 9,
-    lineHeight: 11,
-    fontWeight: '900',
-    letterSpacing: 0.5,
+    marginTop: 4,
+    fontSize: 10,
+    lineHeight: 13,
+    fontWeight: '700',
+    letterSpacing: 0.35,
   },
 });

@@ -1,7 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import {
   Alert,
-  ScrollView,
   StyleSheet,
   Switch,
   Text,
@@ -457,8 +456,7 @@ export default function SettingsScreen() {
     const words = recoveryPhrase ? recoveryPhrase.split(' ') : [];
 
     return (
-      <Ron1nScreen>
-        <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.content}>
+      <Ron1nScreen key="recovery">
           <Ron1nScreenHeader
             title="RECOVERY BACKUP"
             subtitle="BIOMETRIC PROTECTED"
@@ -515,14 +513,12 @@ export default function SettingsScreen() {
           <TouchableOpacity onPress={closeRecoveryScreen} style={styles.secondaryButton}>
             <Text style={styles.secondaryText}>BACK TO SETTINGS</Text>
           </TouchableOpacity>
-        </ScrollView>
       </Ron1nScreen>
     );
   };
 
   const renderSettingsScreen = () => (
-    <Ron1nScreen>
-      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.content}>
+    <Ron1nScreen key="settings">
         <Ron1nScreenHeader
           title="SETTINGS"
           subtitle="VAULT CONTROL CENTER"
@@ -674,7 +670,6 @@ export default function SettingsScreen() {
             <Text style={styles.dangerText}>DELETE LOCAL VAULT</Text>
           </TouchableOpacity>
         </Ron1nCard>
-      </ScrollView>
     </Ron1nScreen>
   );
 
@@ -695,9 +690,6 @@ function DataRow({ label, value }: { label: string; value: string }) {
 }
 
 const styles = StyleSheet.create({
-  content: {
-    paddingBottom: 120,
-  },
   settingRow: {
     flexDirection: 'row',
     alignItems: 'center',

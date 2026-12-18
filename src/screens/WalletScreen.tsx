@@ -3,14 +3,12 @@ import {
   ActivityIndicator,
   Alert,
   Image,
-  ScrollView,
   StatusBar,
   StyleSheet,
   Text,
   TouchableOpacity,
   View,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -531,14 +529,14 @@ export default function WalletScreen() {
   if (loading) {
     return (
       <Ron1nScreen>
-        <SafeAreaView style={styles.loading}>
+        <View style={styles.loading}>
           <Image
             source={require('../../assets/ron1n.png')}
             style={styles.loadingLogo}
           />
           <ActivityIndicator size="small" color={Ron1nColors.green} />
           <Text style={styles.loadingText}>OPENING SHOGUN VAULT</Text>
-        </SafeAreaView>
+        </View>
       </Ron1nScreen>
     );
   }
@@ -547,11 +545,6 @@ export default function WalletScreen() {
     <Ron1nScreen>
       <StatusBar barStyle="light-content" />
 
-      <SafeAreaView style={styles.safe}>
-        <ScrollView
-          showsVerticalScrollIndicator={false}
-          contentContainerStyle={styles.scrollContent}
-        >
           <Ron1nScreenHeader
             title="SHOGUN WALLET"
             subtitle="RON1N SECURITY LAYER"
@@ -560,6 +553,8 @@ export default function WalletScreen() {
               <>
                 <TouchableOpacity
                   onPress={() => void loadWalletAssets()}
+                  accessibilityRole="button"
+                  accessibilityLabel="Refresh wallet"
                   style={styles.headerButton}
                   activeOpacity={0.8}
                 >
@@ -568,6 +563,8 @@ export default function WalletScreen() {
 
                 <TouchableOpacity
                   onPress={() => navigation.navigate('Settings')}
+                  accessibilityRole="button"
+                  accessibilityLabel="Open settings"
                   style={styles.headerButton}
                   activeOpacity={0.8}
                 >
@@ -797,7 +794,6 @@ export default function WalletScreen() {
               </Text>
             </View>
           </View>
-        </ScrollView>
 
         <ManualSyncConsentModal
           visible={syncConsentVisible}
@@ -829,17 +825,13 @@ export default function WalletScreen() {
             void checkEthRotationStatus();
           }}
         />
-      </SafeAreaView>
     </Ron1nScreen>
   );
 }
 
 const styles = StyleSheet.create({
-  safe: { flex: 1 },
-  scrollContent: { paddingBottom: 120 },
   loading: {
     flex: 1,
-    minHeight: 500,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -858,8 +850,8 @@ const styles = StyleSheet.create({
     letterSpacing: 2.2,
   },
   headerButton: {
-    width: 40,
-    height: 40,
+    width: 44,
+    height: 44,
     borderRadius: 13,
     alignItems: 'center',
     justifyContent: 'center',
@@ -881,22 +873,23 @@ const styles = StyleSheet.create({
   },
   heroKicker: {
     color: Ron1nColors.gray,
-    fontSize: 9,
-    fontWeight: '900',
-    letterSpacing: 2.5,
+    fontSize: 11,
+    fontWeight: '700',
+    letterSpacing: 0.8,
   },
   heroBalance: {
     color: Ron1nColors.white,
-    fontSize: 38,
-    lineHeight: 42,
-    fontWeight: '900',
-    letterSpacing: 0.5,
+    fontSize: 36,
+    lineHeight: 43,
+    fontWeight: '700',
+    fontVariant: ['tabular-nums'],
+    letterSpacing: -0.8,
     marginTop: 6,
   },
   heroBody: {
     color: Ron1nColors.gray,
-    fontSize: 11,
-    lineHeight: 16,
+    fontSize: 13,
+    lineHeight: 19,
     marginTop: 8,
     maxWidth: 310,
   },
@@ -915,9 +908,9 @@ const styles = StyleSheet.create({
   },
   metricLabel: {
     color: Ron1nColors.gray,
-    fontSize: 8,
-    fontWeight: '900',
-    letterSpacing: 1.2,
+    fontSize: 10,
+    fontWeight: '700',
+    letterSpacing: 0.5,
     marginTop: 3,
   },
   metricDivider: {
@@ -935,7 +928,7 @@ const styles = StyleSheet.create({
   actionCard: {
     flexBasis: '31%',
     flexGrow: 1,
-    minHeight: 102,
+    minHeight: 96,
     borderRadius: 20,
     padding: 13,
     alignItems: 'center',
@@ -960,14 +953,15 @@ const styles = StyleSheet.create({
   },
   actionTitle: {
     color: Ron1nColors.white,
-    fontSize: 9,
-    fontWeight: '900',
-    letterSpacing: 1.2,
+    fontSize: 11,
+    fontWeight: '700',
+    letterSpacing: 0.5,
     marginTop: 7,
   },
   actionCaption: {
     color: Ron1nColors.muted,
-    fontSize: 7,
+    fontSize: 10,
+    lineHeight: 14,
     textAlign: 'center',
     marginTop: 4,
   },
@@ -1002,7 +996,7 @@ const styles = StyleSheet.create({
   },
   modeCaption: {
     color: Ron1nColors.muted,
-    fontSize: 8,
+    fontSize: 11,
     marginTop: 3,
   },
   modeToggle: {
@@ -1027,7 +1021,7 @@ const styles = StyleSheet.create({
   },
   sectionCaption: {
     color: Ron1nColors.muted,
-    fontSize: 8,
+    fontSize: 11,
     marginTop: 3,
   },
   syncButton: {

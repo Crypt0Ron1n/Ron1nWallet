@@ -1,7 +1,6 @@
 import React, { useCallback, useState } from 'react';
 import {
   Alert,
-  ScrollView,
   StyleSheet,
   Text,
   TouchableOpacity,
@@ -513,7 +512,6 @@ export default function ActivityScreen() {
 
   return (
     <Ron1nScreen>
-      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.content}>
         <Ron1nScreenHeader
           title="ACTIVITY"
           subtitle="PRIVATE + CHAIN LEDGER"
@@ -527,15 +525,11 @@ export default function ActivityScreen() {
           : activeTab === 'CHAIN'
             ? renderChainActivity()
             : renderTransactions()}
-      </ScrollView>
     </Ron1nScreen>
   );
 }
 
 const styles = StyleSheet.create({
-  content: {
-    paddingBottom: 120,
-  },
   tabRow: {
     flexDirection: 'row',
     gap: 10,

@@ -23,7 +23,7 @@ const VIEW_WIDTH = 100;
  * preserveAspectRatio="none" stretches to the parent's width with no manual
  * measurement.
  */
-export default function Ron1nCandlestick({ data, height = 36 }: Props) {
+export default function Ron1nCandlestick({ data, height = 52 }: Props) {
   const geometry = data ? buildCandlestickGeometry(data, VIEW_WIDTH, height) : null;
 
   if (!geometry) {
@@ -44,7 +44,7 @@ export default function Ron1nCandlestick({ data, height = 36 }: Props) {
                 y1={candle.wickTop}
                 y2={candle.wickBottom}
                 stroke={color}
-                strokeOpacity={0.55}
+                strokeOpacity={0.85}
                 strokeWidth={0.6}
               />
               <Rect
@@ -53,7 +53,7 @@ export default function Ron1nCandlestick({ data, height = 36 }: Props) {
                 width={candle.bodyWidth}
                 height={Math.max(candle.bodyBottom - candle.bodyTop, 1)}
                 fill={color}
-                fillOpacity={0.55}
+                fillOpacity={0.75}
               />
             </React.Fragment>
           );

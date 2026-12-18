@@ -1,7 +1,6 @@
 import React, { useCallback, useState } from 'react';
 import {
   Alert,
-  ScrollView,
   StyleSheet,
   Text,
   TouchableOpacity,
@@ -265,7 +264,6 @@ export default function SecurityScreen() {
 
   return (
     <Ron1nScreen>
-      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.content}>
         <Ron1nScreenHeader
           title="SECURITY LAYER"
           subtitle="EXPOSURE + ADDRESS HYGIENE"
@@ -478,7 +476,6 @@ export default function SecurityScreen() {
             </View>
           ))
         )}
-      </ScrollView>
     </Ron1nScreen>
   );
 }
@@ -628,9 +625,6 @@ function StatusTile({
 }
 
 const styles = StyleSheet.create({
-  content: {
-    paddingBottom: 120,
-  },
   attentionHeader: {
     marginBottom: 10,
   },

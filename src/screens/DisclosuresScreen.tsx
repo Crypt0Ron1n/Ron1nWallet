@@ -1,6 +1,5 @@
 import React from 'react';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { StyleSheet, Text, View } from 'react-native';
 
 import Ron1nScreen from '../components/Ron1nScreen';
 import Ron1nCard from '../components/Ron1nCard';
@@ -13,8 +12,6 @@ export default function DisclosuresScreen() {
 
   return (
     <Ron1nScreen>
-      <SafeAreaView>
-        <ScrollView showsVerticalScrollIndicator={false}>
           <Ron1nScreenHeader
             title="DISCLOSURES"
             subtitle="Security, privacy, network fees, and self-custody notices"
@@ -67,9 +64,6 @@ export default function DisclosuresScreen() {
             ))}
           </Ron1nCard>
 
-          <View style={styles.bottomSpace} />
-        </ScrollView>
-      </SafeAreaView>
     </Ron1nScreen>
   );
 }
@@ -100,8 +94,5 @@ const styles = StyleSheet.create({
     fontSize: 12,
     lineHeight: 18,
     flex: 1,
-  },
-  bottomSpace: {
-    height: 110,
   },
 });

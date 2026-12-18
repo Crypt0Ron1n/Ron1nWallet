@@ -1,10 +1,6 @@
-﻿import React, { useRef } from 'react';
-import {
-  Animated,
-  Pressable,
-  PressableProps,
-  StyleSheet,
-} from 'react-native';
+import React, { useEffect, useRef } from 'react';
+import { Animated, Pressable, type PressableProps } from 'react-native';
+import { Ron1nMotion, useRon1nReducedMotion } from '../hooks/useRon1nMotion';
 
 type Props = PressableProps & {
   children: React.ReactNode;
@@ -15,38 +11,44 @@ export default function Ron1nPressable({
   style,
   onPressIn,
   onPressOut,
+  disabled,
   ...props
 }: Props) {
   const scale = useRef(new Animated.Value(1)).current;
+  const reduceMotion = useRon1nReducedMotion();
 
-  const pressIn = (event: any) => {
-    Animated.spring(scale, {
-      toValue: 0.975,
+  useEffect(() => {
+    if (disabled || reduceMotion) {
+      scale.stopAnimation();
+      scale.setValue(1);
+    }
+    return () => scale.stopAnimation();
+  }, [disabled, reduceMotion, scale]);
+
+  const animate = (value: number, duration: number) => {
+    if (reduceMotion || disabled) return;
+    Animated.timing(scale, {
+      toValue: value,
+      duration,
+      easing: Ron1nMotion.easing,
       useNativeDriver: true,
-      speed: 24,
-      bounciness: 4,
+      isInteraction: false,
     }).start();
-
-    onPressIn?.(event);
-  };
-
-  const pressOut = (event: any) => {
-    Animated.spring(scale, {
-      toValue: 1,
-      useNativeDriver: true,
-      speed: 24,
-      bounciness: 6,
-    }).start();
-
-    onPressOut?.(event);
   };
 
   return (
-    <Animated.View style={styles.wrapper}>
+    <Animated.View style={{ transform: [{ scale }] }}>
       <Pressable
         {...props}
-        onPressIn={pressIn}
-        onPressOut={pressOut}
+        disabled={disabled}
+        onPressIn={(event) => {
+          animate(0.985, Ron1nMotion.pressIn);
+          onPressIn?.(event);
+        }}
+        onPressOut={(event) => {
+          animate(1, Ron1nMotion.pressOut);
+          onPressOut?.(event);
+        }}
         style={style}
       >
         {children}
@@ -54,10 +56,3 @@ export default function Ron1nPressable({
     </Animated.View>
   );
 }
-
-const styles = StyleSheet.create({
-  wrapper: {
-    transform: [{ scale: 1 }],
-  },
-});
-

@@ -10,7 +10,7 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { useRon1nReducedMotion } from '../hooks/useRon1nMotion';
 import Ron1nScreen from '../components/Ron1nScreen';
 import Ron1nCard from '../components/Ron1nCard';
 import Ron1nScreenHeader from '../components/Ron1nScreenHeader';
@@ -47,6 +47,7 @@ function policyDecisionTone(decision: SecurityPolicyResult['decision']): Ron1nSt
 }
 
 export default function SendScreen() {
+  const reduceMotion = useRon1nReducedMotion();
   const [asset, setAsset] = useState<Ron1nAssetConfig>(
     SEND_REVIEW_ASSETS.find((item) => item.symbol === 'ETH') ?? SEND_REVIEW_ASSETS[0]
   );
@@ -514,8 +515,6 @@ export default function SendScreen() {
 
   return (
     <Ron1nScreen>
-      <SafeAreaView>
-        <ScrollView showsVerticalScrollIndicator={false}>
           <Ron1nScreenHeader
             title="SEND REVIEW"
             subtitle="Reviewed, confirmed, signed, and verified before anything reaches the network"
@@ -720,8 +719,6 @@ export default function SendScreen() {
             </Text>
           </View>
 
-          <View style={styles.bottomSpace} />
-        </ScrollView>
 
         <KeyRotationModal
           visible={rotationModalOpen}
@@ -733,7 +730,7 @@ export default function SendScreen() {
           }}
         />
 
-        <Modal visible={selectorOpen} animationType="slide" transparent>
+        <Modal visible={selectorOpen} animationType={reduceMotion ? 'none' : 'slide'} transparent onRequestClose={() => setSelectorOpen(false)}>
           <View style={styles.modalOverlay}>
             <View style={styles.modalCard}>
               <Text style={styles.modalTitle}>SELECT ASSET</Text>
@@ -768,7 +765,7 @@ export default function SendScreen() {
           </View>
         </Modal>
 
-        <Modal visible={reviewOpen} animationType="slide" transparent>
+        <Modal visible={reviewOpen} animationType={reduceMotion ? 'none' : 'slide'} transparent onRequestClose={() => setReviewOpen(false)}>
           <View style={styles.modalOverlay}>
             <View style={styles.modalCard}>
               <Text style={styles.modalTitle}>REVIEW TRANSACTION</Text>
@@ -889,7 +886,6 @@ export default function SendScreen() {
             </View>
           </View>
         </Modal>
-      </SafeAreaView>
     </Ron1nScreen>
   );
 }
@@ -897,9 +893,10 @@ export default function SendScreen() {
 const styles = StyleSheet.create({
   label: {
     color: Ron1nColors.gray,
-    fontSize: 9,
-    letterSpacing: 2,
-    marginBottom: 10,
+    fontSize: 11,
+    fontWeight: '700',
+    letterSpacing: 0.6,
+    marginBottom: 8,
     marginTop: 14,
   },
   selectorButton: {
@@ -974,8 +971,8 @@ const styles = StyleSheet.create({
   },
   modeButtonText: {
     color: Ron1nColors.gray,
-    fontSize: 9,
-    fontWeight: '900',
+    fontSize: 11,
+    fontWeight: '700',
   },
   modeButtonTextActive: {
     color: Ron1nColors.green,
@@ -1000,6 +997,8 @@ const styles = StyleSheet.create({
     color: Ron1nColors.white,
     backgroundColor: Ron1nColors.inputBg,
     fontFamily: Ron1nMonospace.fontFamily,
+    fontSize: 14,
+    minHeight: 50,
   },
   quoteBox: {
     marginTop: 18,
@@ -1089,7 +1088,7 @@ const styles = StyleSheet.create({
   },
   modalCard: {
     maxHeight: '88%',
-    backgroundColor: Ron1nColors.surfaceElevated,
+    backgroundColor: Ron1nColors.sapphireModal,
     borderTopLeftRadius: Ron1nRadii.modal,
     borderTopRightRadius: Ron1nRadii.modal,
     padding: 24,
@@ -1219,9 +1218,6 @@ const styles = StyleSheet.create({
   },
   cancelButtonText: {
     color: Ron1nColors.gray,
-  },
-  bottomSpace: {
-    height: 110,
   },
 });
 
