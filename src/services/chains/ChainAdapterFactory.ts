@@ -36,6 +36,8 @@ function validateAlgo(v:string){return algosdk.isValidAddress(v);}
 function requireField<T>(v:T|undefined,name:string,chain:string):T{if(v===undefined||v===null||v==='')throw new Error(`${chain} construction blocked: ${name} unresolved.`);return v;}
 function createDraft(intent:TransactionIntent,kind:UnsignedTransactionDraft['kind'],payload:Readonly<Record<string,unknown>>):UnsignedTransactionDraft{
  const base=intent.asset.decimals===undefined?undefined:AssetAmountService.decimalToBaseUnits(intent.amount,intent.asset.decimals).toString();
+ if(base!==undefined&&BigInt(base)<=0n)throw new Error('Transfer amount must be positive.');
+ if(intent.amountUnit==='TOKEN'&&intent.asset.chain!=='EVM')throw new Error('Non-EVM token transfers are not supported.');
  return {draftVersion:'1.1.0',kind,chain:intent.asset.chain,asset:intent.asset.symbol,accountId:intent.accountId,intentId:intent.intentId,from:intent.from,to:intent.to,amount:intent.amount,amountUnit:intent.amountUnit,...(base!==undefined?{amountBaseUnits:base}:{}),network:intent.asset.network,...(intent.asset.chainId!==undefined?{chainId:intent.asset.chainId}:{}),...(intent.memo!==undefined?{memo:intent.memo}:{}),payload,signable:false};
 }
 function requireAvailable(s:NetworkState,chain:string){if(s.status!=='READY'||s.chain!==chain)throw new Error(`${chain} network state unavailable.`);}
@@ -67,8 +69,8 @@ const evm:ChainAdapter={chain:'EVM',validateRecipient:v=>ethers.isAddress(v),asy
 
 function utxoAdapter(chain:'BITCOIN'|'LITECOIN'):ChainAdapter{return {chain,validateRecipient:v=>validateUtxoAddress(v,chain),async buildDraft({intent,networkState}){
  requireAvailable(networkState,chain); if(!this.validateRecipient(intent.to))throw new Error(`Invalid ${chain} recipient address.`); if(intent.amountUnit!=='NATIVE')throw new Error('UTXO token construction is unsupported.');
- const target=AssetAmountService.decimalToBaseUnits(intent.amount,intent.asset.decimals??8); const rate=BigInt(requireField(networkState.feePerByteBaseUnits,'feePerByteBaseUnits',chain)); const source=requireField(networkState.utxos,'utxos',chain); const ordered=[...source].filter(x=>x.statusConfirmed).sort((a,b)=>BigInt(a.valueBaseUnits)<BigInt(b.valueBaseUnits)?-1:1); const selected=[]; let total=0n; let fee=0n;
- for(const u of ordered){selected.push({txid:u.txid,vout:u.vout,valueBaseUnits:u.valueBaseUnits});total+=BigInt(u.valueBaseUnits);fee=BigInt(10+selected.length*68+2*31)*rate;if(total>=target+fee)break;}
+ const target=AssetAmountService.decimalToBaseUnits(intent.amount,intent.asset.decimals??8); const rate=BigInt(requireField(networkState.feePerByteBaseUnits,'feePerByteBaseUnits',chain)); if(rate<=0n||target<=0n)throw new Error('Invalid UTXO amount or fee rate.'); const source=requireField(networkState.utxos,'utxos',chain); const ordered=[...source].filter(x=>x.statusConfirmed).sort((a,b)=>BigInt(a.valueBaseUnits)<BigInt(b.valueBaseUnits)?-1:1); const selected=[]; const seen=new Set<string>(); let total=0n; let fee=0n;
+ for(const u of ordered){const key=u.txid+':'+u.vout;if(seen.has(key)||! /^[0-9a-fA-F]{64}$/.test(u.txid)||!Number.isSafeInteger(u.vout)||u.vout<0||BigInt(u.valueBaseUnits)<=0n)throw new Error('Invalid or duplicate UTXO.');seen.add(key);selected.push({txid:u.txid,vout:u.vout,valueBaseUnits:u.valueBaseUnits});total+=BigInt(u.valueBaseUnits);fee=BigInt(10+selected.length*68+2*31)*rate;if(total>=target+fee)break;}
  if(total<target+fee)throw new Error(`Insufficient confirmed ${chain} UTXOs for amount plus estimated fee.`); const change=total-target-fee;
  // All inputs are spending from this wallet's own address, so every input
  // shares the exact same locking script - compute it once from the known
