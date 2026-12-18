@@ -1,3 +1,4 @@
+import { useRon1nReducedMotion } from '../hooks/useRon1nMotion';
 import React, { useEffect, useState } from 'react';
 import { Alert, Modal, ScrollView, StyleSheet, Text, View } from 'react-native';
 
@@ -35,6 +36,7 @@ export default function KeyRotationModal({
   onClose,
   onSelectFreshKey,
 }: Props) {
+  const reduceMotion = useRon1nReducedMotion();
   const [exposure, setExposure] = useState<QuantumExposureRecord | null>(null);
   const [loading, setLoading] = useState(true);
   const [rotating, setRotating] = useState(false);
@@ -102,7 +104,7 @@ export default function KeyRotationModal({
   };
 
   return (
-    <Modal visible={visible} animationType="slide" transparent>
+    <Modal visible={visible} animationType={reduceMotion ? 'none' : 'slide'} transparent onRequestClose={onClose}>
       <View style={styles.overlay}>
         <View style={styles.card}>
           <Text style={styles.title}>QUANTUM KEY ROTATION</Text>

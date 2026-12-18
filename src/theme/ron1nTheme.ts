@@ -204,26 +204,26 @@ type TextStyleToken = {
  * outside TECHNICAL, no oversized tracking anywhere.
  */
 export const Ron1nTypography: Record<string, TextStyleToken> = {
-  display: { fontSize: 34, fontWeight: '900', letterSpacing: 0.3, lineHeight: 38 },
-  screenTitle: { fontSize: 20, fontWeight: '900', letterSpacing: 0.6, lineHeight: 25 },
+  display: { fontSize: 34, fontWeight: '700', letterSpacing: -0.7, lineHeight: 41 },
+  screenTitle: { fontSize: 21, fontWeight: '700', letterSpacing: 0.2, lineHeight: 27 },
   sectionTitle: {
-    fontSize: 13,
-    fontWeight: '800',
-    letterSpacing: 1.4,
-    lineHeight: 17,
+    fontSize: 14,
+    fontWeight: '700',
+    letterSpacing: 0.8,
+    lineHeight: 19,
     textTransform: 'uppercase',
   },
-  cardTitle: { fontSize: 15, fontWeight: '800', letterSpacing: 0.2, lineHeight: 20 },
+  cardTitle: { fontSize: 16, fontWeight: '700', letterSpacing: 0, lineHeight: 21 },
   label: {
-    fontSize: 10,
-    fontWeight: '800',
-    letterSpacing: 1.2,
-    lineHeight: 13,
+    fontSize: 11,
+    fontWeight: '700',
+    letterSpacing: 0.6,
+    lineHeight: 15,
     textTransform: 'uppercase',
   },
   body: { fontSize: 14, fontWeight: '500', letterSpacing: 0.1, lineHeight: 20 },
   bodySecondary: { fontSize: 13, fontWeight: '500', letterSpacing: 0.1, lineHeight: 19 },
-  caption: { fontSize: 11, fontWeight: '600', letterSpacing: 0.3, lineHeight: 15 },
+  caption: { fontSize: 12, fontWeight: '500', letterSpacing: 0.1, lineHeight: 17 },
 };
 
 /** TECHNICAL / MONOSPACE - addresses, hashes, nonces, network identifiers only. */

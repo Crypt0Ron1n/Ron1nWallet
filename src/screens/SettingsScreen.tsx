@@ -1,7 +1,7 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   Alert,
-  ScrollView,
+  AppState,
   StyleSheet,
   Switch,
   Text,
@@ -20,6 +20,7 @@ import { AddressRotationPrepService } from '../services/security/AddressRotation
 import { PrivacyModeService } from '../services/PrivacyModeService';
 import { ScreenProtectionService } from '../services/ScreenProtectionService';
 import { SecurityPolicyService } from '../services/SecurityPolicyService';
+import { CryptoCore } from '../services/crypto/CryptoCore';
 import { VaultService } from '../services/VaultService';
 import {
   StartupPreferenceService,
@@ -47,8 +48,19 @@ export default function SettingsScreen() {
   const [activityCount, setActivityCount] = useState(0);
   const [startupDestination, setStartupDestination] = useState<StartupDestination>('SYNDICATE');
 
+  const revealGeneration = useRef(0);
+  const revealBusy = useRef(false);
   useEffect(() => {
     load();
+    const subscription = AppState.addEventListener('change', (state) => {
+      if (state === 'background') {
+        revealGeneration.current += 1;
+        setRecoveryPhrase('');
+        setPhraseVisible(false);
+        setMode('settings');
+      }
+    });
+    return () => { revealGeneration.current += 1; subscription.remove(); };
   }, []);
 
   const load = async () => {
@@ -56,7 +68,7 @@ export default function SettingsScreen() {
       const [
         enabled,
         captureProtection,
-        mnemonic,
+        vaultExists,
         chainCache,
         rotationRecords,
         activities,
@@ -64,7 +76,7 @@ export default function SettingsScreen() {
       ] = await Promise.all([
         PrivacyModeService.isEnabled(),
         ScreenProtectionService.isEnabled(),
-        VaultService.getMnemonic(),
+        VaultService.hasVault(),
         ChainActivityCacheService.getCache(),
         AddressRotationPrepService.getAll(),
         ActivityService.getActivities(),
@@ -73,7 +85,7 @@ export default function SettingsScreen() {
 
       setPrivacyMode(enabled);
       setScreenProtection(captureProtection);
-      setHasVault(Boolean(mnemonic));
+      setHasVault(vaultExists);
       setChainCacheCount(Object.keys(chainCache).length);
       setRotationPrepCount(rotationRecords.length);
       setActivityCount(activities.length);
@@ -172,14 +184,7 @@ export default function SettingsScreen() {
     }
 
     try {
-      const mnemonic = await VaultService.getMnemonic();
-
-      if (!mnemonic) {
-        Alert.alert('No Vault', 'No recovery phrase was found on this device.');
-        return;
-      }
-
-      setRecoveryPhrase(mnemonic);
+      setRecoveryPhrase('');
       setPhraseVisible(false);
       setMode('recovery');
 
@@ -196,13 +201,22 @@ export default function SettingsScreen() {
   };
 
   const revealPhrase = async () => {
-    const ok = await authenticate('Authenticate to Reveal Recovery Phrase');
-
-    if (!ok) {
+    if (revealBusy.current) return;
+    revealBusy.current = true;
+    const attempt = ++revealGeneration.current;
+    try {
+      const mnemonic = await CryptoCore.revealRecoveryPhrase();
+      if (attempt !== revealGeneration.current || AppState.currentState !== 'active') return;
+      setRecoveryPhrase(mnemonic);
+      setPhraseVisible(true);
+    } catch {
+      setRecoveryPhrase('');
+      setPhraseVisible(false);
+      Alert.alert('Blocked', 'Unable to authorize recovery phrase disclosure.');
       return;
+    } finally {
+      revealBusy.current = false;
     }
-
-    setPhraseVisible(true);
 
     await ActivityService.addActivity(
       'SECURITY',
@@ -222,6 +236,9 @@ export default function SettingsScreen() {
         {
           text: 'Confirm',
           onPress: async () => {
+            revealGeneration.current += 1;
+            setPhraseVisible(false);
+            setRecoveryPhrase('');
             await ActivityService.addActivity(
               'SECURITY',
               'Recovery Phrase Backup Confirmed',
@@ -448,6 +465,7 @@ export default function SettingsScreen() {
   };
 
   const closeRecoveryScreen = () => {
+    revealGeneration.current += 1;
     setPhraseVisible(false);
     setRecoveryPhrase('');
     setMode('settings');
@@ -457,8 +475,7 @@ export default function SettingsScreen() {
     const words = recoveryPhrase ? recoveryPhrase.split(' ') : [];
 
     return (
-      <Ron1nScreen>
-        <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.content}>
+      <Ron1nScreen key="recovery">
           <Ron1nScreenHeader
             title="RECOVERY BACKUP"
             subtitle="BIOMETRIC PROTECTED"
@@ -491,7 +508,7 @@ export default function SettingsScreen() {
               <>
                 <View style={styles.wordGrid}>
                   {words.map((word, index) => (
-                    <View key={`${word}-${index}`} style={styles.wordBox}>
+                    <View key={index} style={styles.wordBox}>
                       <Text style={styles.wordNumber}>{index + 1}</Text>
                       <Text style={styles.wordText}>{word}</Text>
                     </View>
@@ -499,7 +516,7 @@ export default function SettingsScreen() {
                 </View>
 
                 <TouchableOpacity
-                  onPress={() => setPhraseVisible(false)}
+                  onPress={() => { setPhraseVisible(false); setRecoveryPhrase(''); }}
                   style={styles.secondaryButton}
                 >
                   <Text style={styles.secondaryText}>HIDE PHRASE</Text>
@@ -515,14 +532,12 @@ export default function SettingsScreen() {
           <TouchableOpacity onPress={closeRecoveryScreen} style={styles.secondaryButton}>
             <Text style={styles.secondaryText}>BACK TO SETTINGS</Text>
           </TouchableOpacity>
-        </ScrollView>
       </Ron1nScreen>
     );
   };
 
   const renderSettingsScreen = () => (
-    <Ron1nScreen>
-      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.content}>
+    <Ron1nScreen key="settings">
         <Ron1nScreenHeader
           title="SETTINGS"
           subtitle="VAULT CONTROL CENTER"
@@ -674,7 +689,6 @@ export default function SettingsScreen() {
             <Text style={styles.dangerText}>DELETE LOCAL VAULT</Text>
           </TouchableOpacity>
         </Ron1nCard>
-      </ScrollView>
     </Ron1nScreen>
   );
 
@@ -695,9 +709,6 @@ function DataRow({ label, value }: { label: string; value: string }) {
 }
 
 const styles = StyleSheet.create({
-  content: {
-    paddingBottom: 120,
-  },
   settingRow: {
     flexDirection: 'row',
     alignItems: 'center',

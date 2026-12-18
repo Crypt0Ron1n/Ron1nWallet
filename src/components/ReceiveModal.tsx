@@ -1,3 +1,4 @@
+import { useRon1nReducedMotion } from '../hooks/useRon1nMotion';
 import React from 'react';
 import { Modal, View, Text, ScrollView, StyleSheet, Share, Alert } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -30,6 +31,7 @@ interface ReceiveModalProps {
  * device, regardless of how long the ETH rotation notice gets.
  */
 export default function ReceiveModal({ visible, onClose, asset, onRotatePress }: ReceiveModalProps) {
+  const reduceMotion = useRon1nReducedMotion();
   if (!asset) return null;
 
   const handleCopyAddress = async () => {
@@ -48,7 +50,7 @@ export default function ReceiveModal({ visible, onClose, asset, onRotatePress }:
   };
 
   return (
-    <Modal animationType="slide" transparent visible={visible} onRequestClose={onClose}>
+    <Modal animationType={reduceMotion ? 'none' : 'slide'} transparent visible={visible} onRequestClose={onClose}>
       <View style={styles.overlay}>
         <SafeAreaView edges={['bottom']} style={styles.modalContainer}>
           <LinearGradient

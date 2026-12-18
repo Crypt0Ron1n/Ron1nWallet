@@ -45,8 +45,6 @@ export default function Ron1nCard({ children, variant = 'glass', glow = 'none' }
             }
           : null,
       ]}
-      accessible
-      accessibilityRole="summary"
     >
       {children}
     </View>
@@ -55,9 +53,9 @@ export default function Ron1nCard({ children, variant = 'glass', glow = 'none' }
 
 const styles = StyleSheet.create({
   card: {
-    borderWidth: 1,
-    padding: Ron1nSpacing.lg + 2,
-    marginBottom: Ron1nSpacing.lg,
+    borderWidth: StyleSheet.hairlineWidth,
+    padding: Ron1nSpacing.lg,
+    marginBottom: Ron1nSpacing.md,
   },
   glass: {
     borderRadius: Ron1nRadii.card,

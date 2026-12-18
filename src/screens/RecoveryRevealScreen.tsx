@@ -1,13 +1,12 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   StyleSheet,
   Text,
   View,
   TouchableOpacity,
   Alert,
-  ScrollView,
+  AppState,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
 import * as LocalAuthentication from 'expo-local-authentication';
 
 import Ron1nScreen from '../components/Ron1nScreen';
@@ -25,7 +24,24 @@ export default function RecoveryRevealScreen({ onBack }: Props) {
   const [isRevealed, setIsRevealed] = useState(false);
   const [loading, setLoading] = useState(false);
 
+  const generation = useRef(0);
+  const busy = useRef(false);
+  useEffect(() => {
+    const subscription = AppState.addEventListener('change', (state) => {
+      if (state === 'background') {
+        generation.current += 1;
+        setMnemonic(null);
+        setIsRevealed(false);
+        setLoading(false);
+      }
+    });
+    return () => { generation.current += 1; subscription.remove(); };
+  }, []);
+
   const handleAuthenticateAndReveal = async () => {
+    if (busy.current) return;
+    busy.current = true;
+    const attempt = ++generation.current;
     try {
       setLoading(true);
       const hasHardware = await LocalAuthentication.hasHardwareAsync();
@@ -46,6 +62,7 @@ export default function RecoveryRevealScreen({ onBack }: Props) {
 
       const storedMnemonic = await CryptoCore.revealRecoveryPhrase();
 
+      if (generation.current !== attempt || AppState.currentState !== 'active') return;
       setMnemonic(storedMnemonic.split(' '));
       setIsRevealed(true);
 
@@ -55,22 +72,23 @@ export default function RecoveryRevealScreen({ onBack }: Props) {
         'User successfully authenticated and viewed master recovery phrase'
       );
     } catch (error) {
-      console.error('Failed to reveal mnemonic:', error);
+      // Never log errors from secret retrieval.
       Alert.alert('Error', 'Could not retrieve recovery phrase.');
     } finally {
-      setLoading(false);
+      busy.current = false;
+      if (generation.current === attempt) setLoading(false);
+      else if (AppState.currentState === 'active') setLoading(false);
     }
   };
 
   const handleHide = () => {
+    generation.current += 1;
     setMnemonic(null);
     setIsRevealed(false);
   };
 
   return (
     <Ron1nScreen>
-      <SafeAreaView style={styles.safe}>
-        <ScrollView contentContainerStyle={styles.container} showsVerticalScrollIndicator={false}>
           <Text style={styles.title}>VAULT BACKUP</Text>
           <Text style={styles.subtitle}>
             BIOMETRIC-GATED RECOVERY ACCESS // ZERO-KNOWLEDGE LAYER
@@ -113,25 +131,20 @@ export default function RecoveryRevealScreen({ onBack }: Props) {
             </View>
           )}
 
-          <TouchableOpacity style={styles.backButton} onPress={onBack}>
+          <TouchableOpacity style={styles.backButton} onPress={() => { handleHide(); onBack(); }}>
             <Text style={styles.backButtonText}>RETURN TO SETTINGS</Text>
           </TouchableOpacity>
-        </ScrollView>
-      </SafeAreaView>
     </Ron1nScreen>
   );
 }
 
 const styles = StyleSheet.create({
-  safe: { flex: 1 },
-  container: { padding: 16, paddingBottom: 60 },
   title: {
     color: Ron1nColors.gold,
     fontSize: 22,
     fontWeight: '900',
     letterSpacing: 3,
     textAlign: 'center',
-    fontFamily: 'KatakanaStyle',
   },
   subtitle: {
     color: Ron1nColors.green,
@@ -140,7 +153,6 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     marginTop: 6,
     marginBottom: 20,
-    fontFamily: 'KatakanaStyle',
   },
   warningTitle: {
     color: Ron1nColors.danger,
@@ -148,7 +160,6 @@ const styles = StyleSheet.create({
     fontWeight: '900',
     letterSpacing: 2,
     marginBottom: 8,
-    fontFamily: 'KatakanaStyle',
   },
   warningText: {
     color: Ron1nColors.gray,
@@ -174,7 +185,6 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontWeight: '900',
     letterSpacing: 2,
-    fontFamily: 'KatakanaStyle',
   },
   phraseContainer: { marginVertical: 16 },
   sectionLabel: {
@@ -183,7 +193,6 @@ const styles = StyleSheet.create({
     fontWeight: '900',
     letterSpacing: 2,
     marginBottom: 10,
-    fontFamily: 'KatakanaStyle',
   },
   wordGrid: {
     flexDirection: 'row',
@@ -225,7 +234,6 @@ const styles = StyleSheet.create({
     fontSize: 11,
     fontWeight: '900',
     letterSpacing: 2,
-    fontFamily: 'KatakanaStyle',
   },
   backButton: {
     paddingVertical: 14,
@@ -237,6 +245,5 @@ const styles = StyleSheet.create({
     fontSize: 10,
     fontWeight: '900',
     letterSpacing: 2,
-    fontFamily: 'KatakanaStyle',
   },
 });
