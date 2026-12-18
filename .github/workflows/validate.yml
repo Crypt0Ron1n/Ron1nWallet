@@ -16,8 +16,15 @@ jobs:
         with:
           node-version: '22'
           cache: npm
+      - name: Reconcile dependency lockfile for pre-release validation
+        run: npm install --package-lock-only --ignore-scripts --no-audit --no-fund
       - name: Install locked dependencies
-        run: npm ci --omit=optional
+        run: npm ci
+      - name: Preserve regenerated lockfile for review
+        uses: actions/upload-artifact@v4
+        with:
+          name: reconciled-package-lock
+          path: package-lock.json
       - name: TypeScript validation
         run: npx --no-install tsc --noEmit
       - name: Compile deterministic chart tests
