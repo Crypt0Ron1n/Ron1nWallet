@@ -74,3 +74,7 @@ jobs:
         run: |
           npx --no-install tsc --strict --skipLibCheck --target ES2022 --module commonjs --outDir /tmp/ron1n-funding-tests src/services/transactions/OfflineFundingValidation.selfTest.ts
           node -e "console.log('Funding checks passed:', require('/tmp/ron1n-funding-tests/OfflineFundingValidation.selfTest.js').runFundingTests())"
+      - name: Validate Shadow address lifecycle
+        run: |
+          npx --no-install tsc --strict --skipLibCheck --target ES2022 --module commonjs --outDir /tmp/ron1n-shadow-tests src/services/privacy/ShadowAddressPolicy.selfTest.ts
+          node -e "require('/tmp/ron1n-shadow-tests/ShadowAddressPolicy.selfTest.js').runShadowAddressTests(); console.log('Shadow lifecycle checks passed')"
