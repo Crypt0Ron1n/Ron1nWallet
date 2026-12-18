@@ -49,3 +49,16 @@ jobs:
             if (!result.passed) process.exitCode = 1;
           }).catch(error => { console.error(error); process.exitCode = 1; });
           NODE
+      - name: Compile native chain construction tests
+        run: npx --no-install tsc --strict --skipLibCheck --target ES2022 --module commonjs --moduleResolution node --esModuleInterop --outDir /tmp/ron1n-chain-tests src/services/chains/ChainConstruction.selfTest.ts
+      - name: Execute native chain construction tests
+        env:
+          NODE_PATH: ${{ github.workspace }}/node_modules
+        run: |
+          node <<'NODE'
+          const { ChainConstructionSelfTestService } = require('/tmp/ron1n-chain-tests/services/chains/ChainConstruction.selfTest.js');
+          ChainConstructionSelfTestService.run().then(result => {
+            for (const check of result.checks) console.log(check.passed ? 'PASS' : 'FAIL', check.name, check.detail);
+            if (!result.passed) process.exitCode = 1;
+          }).catch(error => { console.error(error); process.exitCode = 1; });
+          NODE
