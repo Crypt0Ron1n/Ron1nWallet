@@ -12,6 +12,7 @@ import * as LocalAuthentication from 'expo-local-authentication';
 
 import { secp256k1 } from '@noble/curves/secp256k1';
 
+import { EvmTransactionValidationService } from './EvmTransactionValidationService';
 import { InternalVaultService } from './InternalVaultService';
 import { litecoinNetwork } from './litecoinNetwork';
 import type {
@@ -107,7 +108,7 @@ function assertAuthorization(request: SignRequest): void {
     throw new Error('Signing blocked: invalid authorization timestamp');
   }
 
-  if (Date.now() - authorization.authorizedAt > SIGNING_AUTHORIZATION_MAX_AGE_MS) {
+  if (authorization.authorizedAt > Date.now() || Date.now() - authorization.authorizedAt > SIGNING_AUTHORIZATION_MAX_AGE_MS) {
     throw new Error('Signing blocked: signing authorization has expired');
   }
 
@@ -509,6 +510,8 @@ export class CryptoCore {
 
     assertAuthorization(request);
 
+    // Reserve synchronously before any await to prevent concurrent replay.
+    markAuthorizationConsumed(request.authorization.authorizationId);
     const mnemonic = await InternalVaultService.getMnemonic();
 
     if (!mnemonic) {
@@ -569,7 +572,7 @@ export class CryptoCore {
       throw new Error('Signing failed: invalid raw transaction encoding');
     }
 
-    const parsed = ethers.Transaction.from(rawTransaction);
+    const parsed = EvmTransactionValidationService.validateLegacySignedTransaction(rawTransaction, request.envelope);
 
     if (
       parsed.chainId !==
