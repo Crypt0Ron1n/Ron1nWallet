@@ -1,6 +1,7 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   Alert,
+  AppState,
   StyleSheet,
   Switch,
   Text,
@@ -47,8 +48,19 @@ export default function SettingsScreen() {
   const [activityCount, setActivityCount] = useState(0);
   const [startupDestination, setStartupDestination] = useState<StartupDestination>('SYNDICATE');
 
+  const revealGeneration = useRef(0);
+  const revealBusy = useRef(false);
   useEffect(() => {
     load();
+    const subscription = AppState.addEventListener('change', (state) => {
+      if (state === 'background') {
+        revealGeneration.current += 1;
+        setRecoveryPhrase('');
+        setPhraseVisible(false);
+        setMode('settings');
+      }
+    });
+    return () => { revealGeneration.current += 1; subscription.remove(); };
   }, []);
 
   const load = async () => {
@@ -189,8 +201,12 @@ export default function SettingsScreen() {
   };
 
   const revealPhrase = async () => {
+    if (revealBusy.current) return;
+    revealBusy.current = true;
+    const attempt = ++revealGeneration.current;
     try {
       const mnemonic = await CryptoCore.revealRecoveryPhrase();
+      if (attempt !== revealGeneration.current || AppState.currentState !== 'active') return;
       setRecoveryPhrase(mnemonic);
       setPhraseVisible(true);
     } catch {
@@ -198,6 +214,8 @@ export default function SettingsScreen() {
       setPhraseVisible(false);
       Alert.alert('Blocked', 'Unable to authorize recovery phrase disclosure.');
       return;
+    } finally {
+      revealBusy.current = false;
     }
 
     await ActivityService.addActivity(
@@ -218,6 +236,9 @@ export default function SettingsScreen() {
         {
           text: 'Confirm',
           onPress: async () => {
+            revealGeneration.current += 1;
+            setPhraseVisible(false);
+            setRecoveryPhrase('');
             await ActivityService.addActivity(
               'SECURITY',
               'Recovery Phrase Backup Confirmed',
@@ -444,6 +465,7 @@ export default function SettingsScreen() {
   };
 
   const closeRecoveryScreen = () => {
+    revealGeneration.current += 1;
     setPhraseVisible(false);
     setRecoveryPhrase('');
     setMode('settings');
