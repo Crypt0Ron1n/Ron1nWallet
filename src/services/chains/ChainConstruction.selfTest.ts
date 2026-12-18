@@ -52,6 +52,14 @@ export class ChainConstructionSelfTestService {
         checks.push({name: f.symbol + '_DRAFT', passed: draft.signable === false && draft.amountBaseUnits === ethers.parseUnits('1', f.decimals).toString() && draft.to === f.to && draft.chain === f.chain,
           detail: 'Unsigned draft preserves exact amount, recipient and chain.'});
       } catch { checks.push({name: f.symbol + '_DRAFT', passed: false, detail: 'Fixture construction failed.'}); }
+      for (const [label, invalidState] of [['PARTIAL', {...networkState, status: 'PARTIAL' as const}], ['UNAVAILABLE', {...networkState, status: 'UNAVAILABLE' as const}]] as const) {
+        let blocked = false;
+        try { await adapter.buildDraft({intent, networkState: invalidState}); } catch { blocked = true; }
+        checks.push({name: f.symbol + '_' + label, passed: blocked, detail: 'Incomplete network state must fail closed.'});
+      }
+      let zeroRejected = false;
+      try { await adapter.buildDraft({intent: {...intent, amount: '0'}, networkState}); } catch { zeroRejected = true; }
+      checks.push({name: f.symbol + '_ZERO_AMOUNT', passed: zeroRejected, detail: 'Zero amount must fail construction.'});
       let rejected = false;
       try { await adapter.buildDraft({intent: {...intent, to: 'invalid-address'}, networkState}); } catch { rejected = true; }
       checks.push({name: f.symbol + '_INVALID_RECIPIENT', passed: rejected, detail: 'Invalid recipient must fail construction.'});
