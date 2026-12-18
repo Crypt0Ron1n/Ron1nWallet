@@ -35,17 +35,21 @@ export default function ReceiveModal({ visible, onClose, asset, onRotatePress }:
   if (!asset) return null;
 
   const handleCopyAddress = async () => {
-    await Clipboard.setStringAsync(asset.address);
-    Alert.alert('Copied', `${asset.symbol} copied to clipboard.`);
+    try {
+      await Clipboard.setStringAsync(asset.address);
+      Alert.alert('Copied', `${asset.symbol} address copied. Verify it before sharing.`);
+    } catch {
+      Alert.alert('Copy unavailable', 'Select the displayed address to copy it manually.');
+    }
   };
 
   const handleShareAddress = async () => {
     try {
       await Share.share({
-        message: `Here's my ${asset.symbol} address on Shogun Wallet:\n\n${asset.address}`,
+        message: `Receive ${asset.symbol} on Shogun Wallet:\n\n${asset.address}\n\nConfirm the asset and network with me before sending.`,
       });
-    } catch (error) {
-      console.error('Error sharing address:', error);
+    } catch {
+      Alert.alert('Sharing unavailable', 'You can still copy the receive address.');
     }
   };
 
@@ -104,13 +108,11 @@ export default function ReceiveModal({ visible, onClose, asset, onRotatePress }:
             {asset.symbol.toUpperCase() === 'ETH' && (
               <View style={styles.rotationNotice}>
                 <Text style={styles.rotationNoticeText}>
-                  Once this address receives funds, you'll need to rotate it to a new address
-                  before you can send from it (Send → Inspect & Rotate Keys). Why: spending from
-                  an address reveals its public key on-chain — receiving never does. Rotating
-                  keeps your incoming and outgoing history unlinkable and limits exposure if a
-                  future quantum computer ever threatens exposed public keys.{'\n\n'}
-                  Note: rotating costs a real network fee each time, the same as sending a
-                  transaction — it is not free and not a one-time cost.
+                  Receiving does not require approval. Your send security policy may require
+                  address rotation before spending. Rotation can reduce address reuse, but
+                  transfers between addresses remain publicly visible.{'\n\n'}
+                  Generating a fresh address is free. Moving funds to it requires approval
+                  and a network fee.
                 </Text>
 
                 {onRotatePress ? (
