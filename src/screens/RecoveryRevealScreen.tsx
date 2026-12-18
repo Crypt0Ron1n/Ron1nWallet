@@ -1,10 +1,11 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   StyleSheet,
   Text,
   View,
   TouchableOpacity,
   Alert,
+  AppState,
 } from 'react-native';
 import * as LocalAuthentication from 'expo-local-authentication';
 
@@ -23,7 +24,24 @@ export default function RecoveryRevealScreen({ onBack }: Props) {
   const [isRevealed, setIsRevealed] = useState(false);
   const [loading, setLoading] = useState(false);
 
+  const generation = useRef(0);
+  const busy = useRef(false);
+  useEffect(() => {
+    const subscription = AppState.addEventListener('change', (state) => {
+      if (state === 'background') {
+        generation.current += 1;
+        setMnemonic(null);
+        setIsRevealed(false);
+        setLoading(false);
+      }
+    });
+    return () => { generation.current += 1; subscription.remove(); };
+  }, []);
+
   const handleAuthenticateAndReveal = async () => {
+    if (busy.current) return;
+    busy.current = true;
+    const attempt = ++generation.current;
     try {
       setLoading(true);
       const hasHardware = await LocalAuthentication.hasHardwareAsync();
@@ -44,6 +62,7 @@ export default function RecoveryRevealScreen({ onBack }: Props) {
 
       const storedMnemonic = await CryptoCore.revealRecoveryPhrase();
 
+      if (generation.current !== attempt || AppState.currentState !== 'active') return;
       setMnemonic(storedMnemonic.split(' '));
       setIsRevealed(true);
 
@@ -53,14 +72,17 @@ export default function RecoveryRevealScreen({ onBack }: Props) {
         'User successfully authenticated and viewed master recovery phrase'
       );
     } catch (error) {
-      console.error('Failed to reveal mnemonic:', error);
+      // Never log errors from secret retrieval.
       Alert.alert('Error', 'Could not retrieve recovery phrase.');
     } finally {
-      setLoading(false);
+      busy.current = false;
+      if (generation.current === attempt) setLoading(false);
+      else if (AppState.currentState === 'active') setLoading(false);
     }
   };
 
   const handleHide = () => {
+    generation.current += 1;
     setMnemonic(null);
     setIsRevealed(false);
   };
@@ -109,7 +131,7 @@ export default function RecoveryRevealScreen({ onBack }: Props) {
             </View>
           )}
 
-          <TouchableOpacity style={styles.backButton} onPress={onBack}>
+          <TouchableOpacity style={styles.backButton} onPress={() => { handleHide(); onBack(); }}>
             <Text style={styles.backButtonText}>RETURN TO SETTINGS</Text>
           </TouchableOpacity>
     </Ron1nScreen>
