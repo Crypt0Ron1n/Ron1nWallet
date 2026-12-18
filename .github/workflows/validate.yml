@@ -16,7 +16,8 @@ jobs:
         with:
           node-version: '22'
           cache: npm
-      - run: npm ci
+      - name: Install locked dependencies
+        run: npm ci --omit=optional
       - name: TypeScript validation
         run: npx --no-install tsc --noEmit
       - name: Compile deterministic chart tests
