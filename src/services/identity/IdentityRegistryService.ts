@@ -41,9 +41,9 @@ async function readAll(): Promise<ShogunIdentityRecord[]> {
 
   try {
     const parsed: unknown = JSON.parse(raw);
-    if (!Array.isArray(parsed)) return [];
+    if (!Array.isArray(parsed)) throw new Error('Invalid identity registry');
 
-    return parsed.filter(
+    const validated = parsed.filter(
       (value): value is ShogunIdentityRecord =>
         !!value &&
         typeof value === 'object' &&
@@ -54,8 +54,10 @@ async function readAll(): Promise<ShogunIdentityRecord[]> {
         typeof (value as ShogunIdentityRecord).address === 'string' &&
         typeof (value as ShogunIdentityRecord).index === 'number'
     );
+    if (validated.length !== parsed.length) throw new Error('Invalid identity record');
+    return validated;
   } catch {
-    return [];
+    throw new Error('Identity registry unreadable; existing data preserved');
   }
 }
 
