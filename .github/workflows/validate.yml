@@ -1,0 +1,38 @@
+name: Validate RON1N
+on:
+  pull_request:
+  push:
+    branches: [main, feature/premium-ui-overhaul]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - name: TypeScript validation
+        run: npx --no-install tsc --noEmit
+      - name: Compile deterministic chart tests
+        run: npx --no-install tsc --strict --skipLibCheck --target ES2022 --module commonjs --outDir /tmp/ron1n-chart-tests src/utils/sparklineMath.selfTest.ts src/utils/candlestickMath.selfTest.ts
+      - name: Execute chart regression tests
+        run: |
+          node <<'NODE'
+          const suites = [
+            require('/tmp/ron1n-chart-tests/sparklineMath.selfTest.js').SparklineMathSelfTestService,
+            require('/tmp/ron1n-chart-tests/candlestickMath.selfTest.js').CandlestickMathSelfTestService
+          ];
+          for (const suite of suites) {
+            const result = suite.run();
+            for (const check of result.checks) {
+              console.log(check.passed ? 'PASS' : 'FAIL', check.name, check.detail);
+            }
+            if (!result.passed) process.exitCode = 1;
+          }
+          NODE
