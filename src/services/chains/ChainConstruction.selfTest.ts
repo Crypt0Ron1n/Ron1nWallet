@@ -1,6 +1,9 @@
+import { Buffer } from 'buffer';
 import { ethers } from 'ethers';
 import * as bitcoin from 'bitcoinjs-lib';
 import { Keypair } from '@solana/web3.js';
+import { Keypair as StellarKeypair } from '@stellar/stellar-base';
+import algosdk from 'algosdk';
 import { ChainAdapterFactory } from './ChainAdapterFactory';
 import { litecoinNetwork } from '../crypto/litecoinNetwork';
 import type { TransactionIntent } from '../transactions/TransactionIntent';
@@ -29,6 +32,14 @@ export class ChainConstructionSelfTestService {
     fixtures.push({symbol: 'XRP', chain: 'XRP', decimals: 6,
       from: 'rHb9CJAWyB4rj91VRWn96DkukG4bwdtyTh', to: 'rPEPPER7kfTD9w2To4CQk6UCfuHM9c6GDY',
       state: {sequence: 1, ledgerIndex: 100, baseFeeBaseUnits: '12'}});
+    fixtures.push({symbol: 'XLM', chain: 'STELLAR', decimals: 7,
+      from: StellarKeypair.fromRawEd25519Seed(Buffer.from(new Uint8Array(32).fill(1))).publicKey(),
+      to: StellarKeypair.fromRawEd25519Seed(Buffer.from(new Uint8Array(32).fill(2))).publicKey(),
+      state: {sequence: 1, baseFeeBaseUnits: '100', networkPassphrase: 'Test SDF Network ; September 2015'}});
+    fixtures.push({symbol: 'ALGO', chain: 'ALGORAND', decimals: 6,
+      from: algosdk.encodeAddress(new Uint8Array(32).fill(1)),
+      to: algosdk.encodeAddress(new Uint8Array(32).fill(2)),
+      state: {feeBaseUnits: '1000', firstValidRound: 1, lastValidRound: 100, genesisHash: 'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=', genesisId: 'test-fixture'}});
     for (const f of fixtures) {
       const intent: TransactionIntent = {intentId: 'fixture-' + f.symbol, accountId: 'test',
         asset: {symbol: f.symbol, chain: f.chain, network: f.symbol, decimals: f.decimals, chainId: f.state.chainId},
