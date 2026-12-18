@@ -1,7 +1,7 @@
 import { Buffer } from 'buffer';
 import { ethers } from 'ethers';
 import bs58 from 'bs58';
-import { isValidClassicAddress } from 'ripple-address-codec';
+import { isValidClassicAddress } from 'xrpl';
 import { StrKey } from '@stellar/stellar-base';
 import algosdk from 'algosdk';
 import { getTokenMetadata } from '../../config/tokenMetadata';
