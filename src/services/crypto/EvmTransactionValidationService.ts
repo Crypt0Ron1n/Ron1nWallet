@@ -1,4 +1,5 @@
 ﻿import { ethers } from 'ethers';
+import { getTokenMetadata } from '../../config/tokenMetadata';
 
 import type { SigningEnvelope } from './types';
 
@@ -116,6 +117,10 @@ export class EvmTransactionValidationService {
       );
     }
 
+    if (envelope.networkState.chainId !== payload.chainId ||
+        (envelope.intent.asset.chainId !== undefined && envelope.intent.asset.chainId !== payload.chainId)) {
+      throw new Error('EVM validation failed: authorized network mismatch');
+    }
     if (parsed.chainId !== BigInt(payload.chainId)) {
       throw new Error('EVM validation failed: chain ID mismatch');
     }
@@ -190,6 +195,11 @@ export class EvmTransactionValidationService {
       );
     }
 
+    const metadata = getTokenMetadata(envelope.intent.asset.symbol);
+    if (!metadata || metadata.tokenContract.toLowerCase() !== tokenContract.toLowerCase() ||
+        metadata.decimals !== envelope.intent.asset.decimals || parsed.chainId !== 1n) {
+      throw new Error('EVM validation failed: untrusted token metadata');
+    }
     if (parsed.to.toLowerCase() !== tokenContract.toLowerCase()) {
       throw new Error(
         'EVM validation failed: token contract mismatch'
@@ -224,6 +234,9 @@ export class EvmTransactionValidationService {
       );
     }
 
+    if (parsed.data.length !== 138) {
+      throw new Error('EVM validation failed: noncanonical ERC-20 calldata length');
+    }
     const decoded = ethers.AbiCoder.defaultAbiCoder().decode(
       ['address', 'uint256'],
       `0x${parsed.data.slice(10)}`
