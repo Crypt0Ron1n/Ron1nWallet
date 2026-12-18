@@ -45,9 +45,9 @@ export class EvmTransactionValidationService {
       );
     }
 
-    if (parsed.type !== 0 && parsed.type !== 2) {
+    if (parsed.type !== 0) {
       throw new Error(
-        'EVM validation failed: unsupported transaction type. Only legacy (type 0) and EIP-1559 (type 2) transactions are enabled.'
+        'EVM validation failed: unsupported transaction type. Only legacy (type 0) transactions are enabled.'
       );
     }
 
@@ -57,7 +57,18 @@ export class EvmTransactionValidationService {
       );
     }
 
-    const payload = envelope.draft.payload;
+    const { intent, draft, networkState } = envelope;
+    if (draft.chain !== 'EVM' || networkState.chain !== 'EVM' || draft.signable !== false ||
+        draft.intentId !== intent.intentId || draft.accountId !== intent.accountId ||
+        draft.amount !== intent.amount || draft.amountUnit !== intent.amountUnit ||
+        draft.to.toLowerCase() !== intent.to.toLowerCase() || draft.network !== intent.asset.network) {
+      throw new Error('EVM validation failed: intent/draft mismatch');
+    }
+    const expectedAmount = ethers.parseUnits(intent.amount, intent.asset.decimals ?? 18);
+    if (expectedAmount < 0n || (draft.amountBaseUnits !== undefined && BigInt(draft.amountBaseUnits) !== expectedAmount)) {
+      throw new Error('EVM validation failed: amount metadata mismatch');
+    }
+    const payload = draft.payload;
 
     if (
       typeof payload.chainId !== 'number' ||
@@ -167,7 +178,7 @@ export class EvmTransactionValidationService {
         throw new Error('EVM validation failed: recipient mismatch');
       }
 
-      if (parsed.value !== BigInt(payload.value)) {
+      if (parsed.value !== BigInt(payload.value) || parsed.value !== expectedAmount || parsed.data !== '0x') {
         throw new Error('EVM validation failed: native amount mismatch');
       }
 
@@ -259,7 +270,7 @@ export class EvmTransactionValidationService {
 
     if (
       BigInt(decoded[1].toString()) !==
-      BigInt(envelope.draft.amountBaseUnits)
+      BigInt(envelope.draft.amountBaseUnits) || BigInt(decoded[1].toString()) !== expectedAmount
     ) {
       throw new Error(
         'EVM validation failed: ERC-20 amount mismatch'
