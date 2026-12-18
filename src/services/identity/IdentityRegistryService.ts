@@ -76,7 +76,9 @@ export class IdentityRegistryService {
       (record) =>
         record.accountId === input.accountId &&
         record.chain === input.chain &&
-        record.address.toLowerCase() === input.address.toLowerCase()
+        (input.chain === 'EVM'
+          ? record.address.toLowerCase() === input.address.toLowerCase()
+          : record.address === input.address)
     );
 
     if (duplicate) return duplicate;
