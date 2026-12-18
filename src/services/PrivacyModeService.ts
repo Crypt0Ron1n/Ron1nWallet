@@ -4,13 +4,12 @@ const PRIVACY_MODE_KEY = 'shogun_privacy_mode_enabled_v1';
 
 export class PrivacyModeService {
   static async isEnabled(): Promise<boolean> {
-    const stored = await AsyncStorage.getItem(PRIVACY_MODE_KEY);
-
-    if (stored === null) {
+    try {
+      // Only explicit opt-out enables automatic public-chain queries.
+      return (await AsyncStorage.getItem(PRIVACY_MODE_KEY)) !== 'false';
+    } catch {
       return true;
     }
-
-    return stored === 'true';
   }
 
   static async setEnabled(enabled: boolean): Promise<void> {
