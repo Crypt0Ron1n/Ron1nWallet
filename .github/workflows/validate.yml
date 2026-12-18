@@ -62,3 +62,7 @@ jobs:
             if (!result.passed) process.exitCode = 1;
           }).catch(error => { console.error(error); process.exitCode = 1; });
           NODE
+      - name: Validate offline funding arithmetic
+        run: |
+          npx --no-install tsc --strict --skipLibCheck --target ES2022 --module commonjs --outDir /tmp/ron1n-funding-tests src/services/transactions/OfflineFundingValidation.selfTest.ts
+          node -e "console.log('Funding checks passed:', require('/tmp/ron1n-funding-tests/OfflineFundingValidation.selfTest.js').runFundingTests())"
