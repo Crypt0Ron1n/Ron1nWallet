@@ -1,6 +1,10 @@
 import { Buffer } from 'buffer';
 import { ethers } from 'ethers';
 import bs58 from 'bs58';
+import { isValidClassicAddress } from 'ripple-address-codec';
+import { StrKey } from '@stellar/stellar-base';
+import algosdk from 'algosdk';
+import { getTokenMetadata } from '../../config/tokenMetadata';
 import * as bitcoin from 'bitcoinjs-lib';
 import * as SolanaWeb3 from '@solana/web3.js';
 import type { SupportedChain } from '../crypto/types';
@@ -26,20 +30,22 @@ function validateUtxoAddress(address: string, chain: 'BITCOIN' | 'LITECOIN'): bo
 }
 
 function validateBase5832(v:string){try{return bs58.decode(v).length===32;}catch{return false;}}
-function validateXrp(v:string){return /^r[1-9A-HJ-NP-Za-km-z]{24,34}$/.test(v);}
-function validateStellar(v:string){return /^G[A-Z2-7]{55}$/.test(v);}
-function validateAlgo(v:string){return /^[A-Z2-7]{58}$/.test(v);}
+function validateXrp(v:string){return isValidClassicAddress(v);}
+function validateStellar(v:string){return StrKey.isValidEd25519PublicKey(v);}
+function validateAlgo(v:string){return algosdk.isValidAddress(v);}
 function requireField<T>(v:T|undefined,name:string,chain:string):T{if(v===undefined||v===null||v==='')throw new Error(`${chain} construction blocked: ${name} unresolved.`);return v;}
 function createDraft(intent:TransactionIntent,kind:UnsignedTransactionDraft['kind'],payload:Readonly<Record<string,unknown>>):UnsignedTransactionDraft{
  const base=intent.asset.decimals===undefined?undefined:AssetAmountService.decimalToBaseUnits(intent.amount,intent.asset.decimals).toString();
  return {draftVersion:'1.1.0',kind,chain:intent.asset.chain,asset:intent.asset.symbol,accountId:intent.accountId,intentId:intent.intentId,from:intent.from,to:intent.to,amount:intent.amount,amountUnit:intent.amountUnit,...(base!==undefined?{amountBaseUnits:base}:{}),network:intent.asset.network,...(intent.asset.chainId!==undefined?{chainId:intent.asset.chainId}:{}),...(intent.memo!==undefined?{memo:intent.memo}:{}),payload,signable:false};
 }
-function requireAvailable(s:NetworkState,chain:string){if(s.status==='UNAVAILABLE')throw new Error(`${chain} network state unavailable.`);}
+function requireAvailable(s:NetworkState,chain:string){if(s.status!=='READY'||s.chain!==chain)throw new Error(`${chain} network state unavailable.`);}
 
 const evm:ChainAdapter={chain:'EVM',validateRecipient:v=>ethers.isAddress(v),async buildDraft({intent,networkState}:ChainAdapterContext){
- requireAvailable(networkState,'EVM'); if(!this.validateRecipient(intent.to))throw new Error('Invalid EVM recipient address.');
+ requireAvailable(networkState,'EVM'); if(intent.asset.chainId!==undefined&&intent.asset.chainId!==networkState.chainId)throw new Error('EVM chain identity mismatch.'); if(!this.validateRecipient(intent.to))throw new Error('Invalid EVM recipient address.');
  if(intent.amountUnit==='TOKEN'){
   if(!intent.asset.tokenContract||intent.asset.decimals===undefined)throw new Error('EVM token construction blocked: token contract and decimals are unresolved.');
+  const metadata=getTokenMetadata(intent.asset.symbol);
+  if(!metadata||metadata.tokenContract.toLowerCase()!==intent.asset.tokenContract.toLowerCase()||metadata.decimals!==intent.asset.decimals||networkState.chainId!==1)throw new Error('Untrusted token metadata or network.');
   const amount=AssetAmountService.decimalToBaseUnits(intent.amount,intent.asset.decimals);
   const data=EvmProvider.encodeErc20Transfer(intent.to,amount);
 
@@ -72,7 +78,7 @@ function utxoAdapter(chain:'BITCOIN'|'LITECOIN'):ChainAdapter{return {chain,vali
 }};}
 
 const solana:ChainAdapter={chain:'SOLANA',validateRecipient:validateBase5832,async buildDraft({intent,networkState}){
- if(!this.validateRecipient(intent.to))throw new Error('Invalid Solana recipient address.'); const from=new SolanaWeb3.PublicKey(intent.from),to=new SolanaWeb3.PublicKey(intent.to); const lamports=AssetAmountService.decimalToBaseUnits(intent.amount,intent.asset.decimals??9); if(lamports>BigInt(Number.MAX_SAFE_INTEGER))throw new Error('Solana amount exceeds safe integer range for transaction construction.');
+ requireAvailable(networkState,'SOLANA'); if(!this.validateRecipient(intent.to))throw new Error('Invalid Solana recipient address.'); const from=new SolanaWeb3.PublicKey(intent.from),to=new SolanaWeb3.PublicKey(intent.to); const lamports=AssetAmountService.decimalToBaseUnits(intent.amount,intent.asset.decimals??9); if(lamports>BigInt(Number.MAX_SAFE_INTEGER))throw new Error('Solana amount exceeds safe integer range for transaction construction.');
  const tx=new SolanaWeb3.Transaction({recentBlockhash:requireField(networkState.latestBlockhash,'latestBlockhash','SOLANA'),feePayer:from}); tx.add(SolanaWeb3.SystemProgram.transfer({fromPubkey:from,toPubkey:to,lamports:Number(lamports)})); const msg=tx.serializeMessage();
  return createDraft(intent,'SOLANA_TRANSFER',{recentBlockhash:networkState.latestBlockhash,lastValidBlockHeight:networkState.lastValidBlockHeight,feeLamports:networkState.feeLamports??'UNRESOLVED',instruction:{program:'system',type:'transfer',from:from.toBase58(),to:to.toBase58(),lamports:lamports.toString()},compiledMessageBase64:Buffer.from(msg).toString('base64')});
 }};
