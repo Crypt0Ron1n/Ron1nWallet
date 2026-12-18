@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -96,6 +96,8 @@ export default function SyndicateScreen() {
   const [privacyMode, setPrivacyMode] = useState(true);
   const [marketRows, setMarketRows] = useState<SyndicateMarketRow[]>([]);
   const [marketLoading, setMarketLoading] = useState(true);
+  const marketRequestInFlight = useRef(false);
+  const dashboardRequestInFlight = useRef(false);
   const [marketRefreshedAt, setMarketRefreshedAt] = useState<string | null>(null);
   const [chartMode, setChartMode] = useState<'LINE' | 'CANDLES'>('LINE');
   // Other timeframes (5m/15m/24h) are temporarily removed from the UI while
@@ -112,6 +114,8 @@ export default function SyndicateScreen() {
   const [privacyLevel, setPrivacyLevel] = useState<PrivacyLevel | null>(null);
 
   const load = useCallback(async () => {
+    if (dashboardRequestInFlight.current) return;
+    dashboardRequestInFlight.current = true;
     try {
       const [vault, privacy, activityLog, chainCache] = await Promise.all([
         VaultService.hasVault(),
@@ -142,10 +146,14 @@ export default function SyndicateScreen() {
       }
     } catch (error) {
       console.error('Failed to load Syndicate dashboard:', error);
+    } finally {
+      dashboardRequestInFlight.current = false;
     }
   }, []);
 
   const loadMarket = useCallback(async () => {
+    if (marketRequestInFlight.current) return;
+    marketRequestInFlight.current = true;
     try {
       setMarketLoading(true);
       // Market prices are public data - deliberately independent of whether
@@ -159,6 +167,7 @@ export default function SyndicateScreen() {
       setMarketRefreshedAt(null);
     } finally {
       setMarketLoading(false);
+      marketRequestInFlight.current = false;
     }
   }, []);
 
@@ -238,7 +247,7 @@ export default function SyndicateScreen() {
             {exposureLevel ? (
               <Ron1nStatusBadge
                 tone={EXPOSURE_TONE[exposureLevel]}
-                label={exposureLevel === 'FRESH' ? 'PROTECTED' : exposureLevel}
+                label={exposureLevel === 'FRESH' ? 'FRESH ADDRESS' : exposureLevel}
               />
             ) : (
               <Ron1nStatusBadge tone="neutral" label="NO SCAN YET" />
