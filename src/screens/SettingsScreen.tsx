@@ -19,6 +19,7 @@ import { AddressRotationPrepService } from '../services/security/AddressRotation
 import { PrivacyModeService } from '../services/PrivacyModeService';
 import { ScreenProtectionService } from '../services/ScreenProtectionService';
 import { SecurityPolicyService } from '../services/SecurityPolicyService';
+import { CryptoCore } from '../services/crypto/CryptoCore';
 import { VaultService } from '../services/VaultService';
 import {
   StartupPreferenceService,
@@ -55,7 +56,7 @@ export default function SettingsScreen() {
       const [
         enabled,
         captureProtection,
-        mnemonic,
+        vaultExists,
         chainCache,
         rotationRecords,
         activities,
@@ -63,7 +64,7 @@ export default function SettingsScreen() {
       ] = await Promise.all([
         PrivacyModeService.isEnabled(),
         ScreenProtectionService.isEnabled(),
-        VaultService.getMnemonic(),
+        VaultService.hasVault(),
         ChainActivityCacheService.getCache(),
         AddressRotationPrepService.getAll(),
         ActivityService.getActivities(),
@@ -72,7 +73,7 @@ export default function SettingsScreen() {
 
       setPrivacyMode(enabled);
       setScreenProtection(captureProtection);
-      setHasVault(Boolean(mnemonic));
+      setHasVault(vaultExists);
       setChainCacheCount(Object.keys(chainCache).length);
       setRotationPrepCount(rotationRecords.length);
       setActivityCount(activities.length);
@@ -171,14 +172,7 @@ export default function SettingsScreen() {
     }
 
     try {
-      const mnemonic = await VaultService.getMnemonic();
-
-      if (!mnemonic) {
-        Alert.alert('No Vault', 'No recovery phrase was found on this device.');
-        return;
-      }
-
-      setRecoveryPhrase(mnemonic);
+      setRecoveryPhrase('');
       setPhraseVisible(false);
       setMode('recovery');
 
@@ -195,13 +189,16 @@ export default function SettingsScreen() {
   };
 
   const revealPhrase = async () => {
-    const ok = await authenticate('Authenticate to Reveal Recovery Phrase');
-
-    if (!ok) {
+    try {
+      const mnemonic = await CryptoCore.revealRecoveryPhrase();
+      setRecoveryPhrase(mnemonic);
+      setPhraseVisible(true);
+    } catch {
+      setRecoveryPhrase('');
+      setPhraseVisible(false);
+      Alert.alert('Blocked', 'Unable to authorize recovery phrase disclosure.');
       return;
     }
-
-    setPhraseVisible(true);
 
     await ActivityService.addActivity(
       'SECURITY',
@@ -489,7 +486,7 @@ export default function SettingsScreen() {
               <>
                 <View style={styles.wordGrid}>
                   {words.map((word, index) => (
-                    <View key={`${word}-${index}`} style={styles.wordBox}>
+                    <View key={index} style={styles.wordBox}>
                       <Text style={styles.wordNumber}>{index + 1}</Text>
                       <Text style={styles.wordText}>{word}</Text>
                     </View>
@@ -497,7 +494,7 @@ export default function SettingsScreen() {
                 </View>
 
                 <TouchableOpacity
-                  onPress={() => setPhraseVisible(false)}
+                  onPress={() => { setPhraseVisible(false); setRecoveryPhrase(''); }}
                   style={styles.secondaryButton}
                 >
                   <Text style={styles.secondaryText}>HIDE PHRASE</Text>
