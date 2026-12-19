@@ -1,10 +1,18 @@
 # Consolidated transaction acceptance
-Status: prepared, not executed. No production broadcast flags changed.
+Status: prepared, not executed on-chain. No production broadcast flags changed.
 Run Validate RON1N in GitHub Actions first. A passing offline suite is not a production release approval.
+
+Updated 2026-12-19 after the main synchronization/merge (local native ETH
+swap work + 42 remote commits reconciled, see
+`docs/native-eth-swap-report.md` and git history around commit `972cf78`
+onward). `ChainMigrationCapabilityRegistry` (`src/services/migration/`)
+is the authoritative, current source of per-chain execution gating -
+cross-check it before treating any row below as stale.
 
 | Assets | Offline suite | Remaining execution gate |
 |---|---|---|
-| ETH | Native construction | Device regression of previously working path |
+| ETH | Native construction, ERC20-adjacent swap suite | Device regression of previously working native-transfer path (ETH itself: verified on physical device, see §14 restrictions - no real broadcast performed by Claude) |
+| ETH ⇄ WETH (Swap screen) | Swap intent/slippage/gas-reserve/WETH-balance/WETH-recovery unit suite (vitest) | No on-chain swap executed. Mainnet-fork testing not runnable in this environment (no Hardhat/Foundry/archive RPC) |
 | AVAX CRO BERA BASE POL ARB | Native construction | RPC chain identity, fee funding, signing, rotation and reconciliation |
 | LINK USDC USDG | ERC20 signing vectors | Trusted contract verification, token balance, native gas, nonzero funded transfer, migration policy |
 | BTC LTC | Native construction | Confirmed UTXOs, dust/change, actual signed vsize, signing and reconciliation |
@@ -25,4 +33,17 @@ Run Validate RON1N in GitHub Actions first. A passing offline suite is not a pro
 9. Simulate timeout, restart and reconciliation; never automatically rebroadcast uncertain transactions.
 10. Record pass/fail and evidence per asset. Enable production capabilities only after independent review.
 
-Current offline coverage: 26 native construction checks and 24 ERC20 signing checks, plus chart regression suites. These are authored tests, not recorded passes. Non-EVM signing and migration implementation remain incomplete; this document does not authorize enabling them. HBAR and other unregistered assets are outside this matrix.
+Current offline coverage (re-run and confirmed passing locally on
+2026-12-19, and in CI on commit `972cf78` and every commit after):
+65 native chain-construction checks (13 chain fixtures × draft/partial
+network-state/unavailable/zero-amount/invalid-recipient, covering
+ETH, AVAX, CRO, BERA, BASE, POL, ARB, BTC, LTC, SOL, XRP, XLM, ALGO),
+24 ERC20 signing vectors (LINK/USDC/USDG × 8 checks each), 10 offline
+funding-arithmetic checks, the Shadow address lifecycle self-test, the
+sparkline/candlestick chart regression suite, and a separate 54-test
+vitest suite (`npm test`) covering the native ETH swap config, gas
+reserve, slippage, WETH balance/recovery, swap-intent, and plan-signing
+authorization logic. These are authored tests, not recorded on-chain
+passes. Non-EVM signing and migration implementation remain incomplete;
+this document does not authorize enabling them. HBAR and other
+unregistered assets are outside this matrix.
