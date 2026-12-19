@@ -69,7 +69,7 @@ const styles = StyleSheet.create({
     borderRadius: Ron1nRadii.modal,
     padding: 24,
     borderWidth: StyleSheet.hairlineWidth,
-    borderColor: `${Ron1nColors.green}66`,
+    borderColor: 'rgba(255,255,255,0.08)',
   },
   kicker: {
     color: Ron1nColors.green,
@@ -109,7 +109,7 @@ const styles = StyleSheet.create({
     borderRadius: 16,
     backgroundColor: `${Ron1nColors.green}22`,
     borderWidth: StyleSheet.hairlineWidth,
-    borderColor: `${Ron1nColors.green}88`,
+    borderColor: 'rgba(255,255,255,0.08)',
     alignItems: 'center',
   },
   cancelText: {

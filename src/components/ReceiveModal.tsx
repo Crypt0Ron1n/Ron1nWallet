@@ -177,7 +177,7 @@ const styles = StyleSheet.create({
     paddingTop: Ron1nSpacing.sm,
     paddingBottom: Ron1nSpacing.lg,
     borderWidth: StyleSheet.hairlineWidth,
-    borderColor: `${Ron1nColors.neonPurple}66`,
+    borderColor: 'rgba(255,255,255,0.08)',
     overflow: 'hidden',
   },
   headerGlow: {
@@ -216,7 +216,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#FFFFFF',
     borderRadius: Ron1nRadii.md,
     borderWidth: StyleSheet.hairlineWidth,
-    borderColor: `${Ron1nColors.green}66`,
+    borderColor: 'rgba(255,255,255,0.08)',
     marginBottom: Ron1nSpacing.md,
   },
   addressContainer: {
@@ -255,7 +255,7 @@ const styles = StyleSheet.create({
   rotationNotice: {
     width: '100%',
     borderWidth: StyleSheet.hairlineWidth,
-    borderColor: `${Ron1nColors.gold}66`,
+    borderColor: 'rgba(255,255,255,0.08)',
     backgroundColor: `${Ron1nColors.gold}0D`,
     borderRadius: Ron1nRadii.sm,
     padding: Ron1nSpacing.md,

@@ -13,7 +13,7 @@ export default function DisclosuresScreen() {
   return (
     <Ron1nScreen>
           <Ron1nScreenHeader
-            title="DISCLOSURES"
+            title="Disclosures"
             subtitle="Security, privacy, network fees, and self-custody notices"
             accent="gold"
           />

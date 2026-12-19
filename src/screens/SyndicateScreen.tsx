@@ -30,6 +30,7 @@ import {
 import {
   Ron1nColors,
   Ron1nGlass,
+  Ron1nRadii,
   Ron1nSpacing,
   Ron1nTypography,
   type Ron1nStatusTone,
@@ -234,8 +235,8 @@ export default function SyndicateScreen() {
   return (
     <Ron1nScreen>
         <Ron1nScreenHeader
-          title="RON1N SYNDICATE"
-          subtitle="SELF-CUSTODY • DEFI • SECURITY"
+          title="Ron1n Syndicate"
+          subtitle="Self-custody · DeFi · Security"
           accent="purple"
         />
 
@@ -248,8 +249,8 @@ export default function SyndicateScreen() {
         </Text>
 
         <View style={styles.statusRow}>
-          <View style={styles.statusCard}>
-            <Text style={styles.statusLabel}>SECURITY STATUS</Text>
+          <View style={styles.statusItem}>
+            <Text style={styles.statusLabel}>Security</Text>
             {exposureLevel ? (
               <Ron1nStatusBadge
                 tone={EXPOSURE_TONE[exposureLevel]}
@@ -260,8 +261,10 @@ export default function SyndicateScreen() {
             )}
           </View>
 
-          <View style={styles.statusCard}>
-            <Text style={styles.statusLabel}>PRIVACY STATUS</Text>
+          <View style={styles.statusDivider} />
+
+          <View style={styles.statusItem}>
+            <Text style={styles.statusLabel}>Privacy</Text>
             {privacyLevel ? (
               <Ron1nStatusBadge tone={PRIVACY_TONE[privacyLevel]} label={PRIVACY_LABEL[privacyLevel]} />
             ) : (
@@ -271,39 +274,18 @@ export default function SyndicateScreen() {
         </View>
 
         <View style={styles.actionRow}>
-          <QuickAction icon="arrow-up-circle-outline" label="SEND" color={Ron1nColors.white} onPress={openSend} />
-          <QuickAction icon="qr-code-outline" label="RECEIVE" color={Ron1nColors.green} onPress={openWallet} />
-          <QuickAction
-            icon="shield-checkmark-outline"
-            label="SECURITY"
-            color={Ron1nColors.neonPurple}
-            onPress={openSecurity}
-          />
-          <QuickAction
-            icon="lock-closed-outline"
-            label="PROTECTION"
-            color={Ron1nColors.cyan}
-            onPress={openAssetProtection}
-          />
-          <QuickAction
-            icon="swap-horizontal-outline"
-            label="SWAP"
-            color={Ron1nColors.purple}
-            onPress={openSwap}
-          />
-          <QuickAction
-            icon="card-outline"
-            label="CARD"
-            color={Ron1nColors.gold}
-            disabled
-          />
+          <QuickAction icon="arrow-up-circle-outline" label="Send" onPress={openSend} />
+          <QuickAction icon="qr-code-outline" label="Receive" onPress={openWallet} />
+          <QuickAction icon="swap-horizontal-outline" label="Swap" onPress={openSwap} />
+          <QuickAction icon="shield-checkmark-outline" label="Security" onPress={openSecurity} />
+          <QuickAction icon="lock-closed-outline" label="Protection" onPress={openAssetProtection} />
         </View>
 
         <View style={styles.sectionHeaderRow}>
-          <Text style={styles.sectionTitle}>MARKET</Text>
+          <Text style={styles.sectionTitle}>Market</Text>
           {marketRefreshedAt ? (
             <Text style={styles.refreshedLabel}>
-              UPDATED {formatTimeAgoShort(marketRefreshedAt).toUpperCase()}
+              Updated {formatTimeAgoShort(marketRefreshedAt)}
             </Text>
           ) : null}
         </View>
@@ -325,16 +307,15 @@ export default function SyndicateScreen() {
                   chartMode === mode && styles.chartModeOptionTextActive,
                 ]}
               >
-                {mode === 'LINE' ? 'LINE' : 'CANDLES'}
+                {mode === 'LINE' ? 'Line' : 'Candles'}
               </Text>
             </TouchableOpacity>
           ))}
         </View>
 
-
-        <Ron1nCard glow="cyan">
+        <Ron1nCard>
           {marketLoading ? (
-            <Text style={styles.rowMuted}>LOADING MARKET DATA…</Text>
+            <Text style={styles.rowMuted}>Loading market data…</Text>
           ) : marketRows.length === 0 ? (
             <Ron1nEmptyState
               icon="alert-circle-outline"
@@ -360,7 +341,7 @@ export default function SyndicateScreen() {
                         })}
                       </Text>
                     ) : (
-                      <Text style={styles.rowMuted}>NO PRICE DATA</Text>
+                      <Text style={styles.rowMuted}>No price data</Text>
                     )}
                     {row.status === 'LIVE' && row.change24h !== null ? (
                       <Text
@@ -385,7 +366,7 @@ export default function SyndicateScreen() {
 
                 {row.status === 'LIVE' ? (
                   loadingTimeframe === timeframe && !candlesByTimeframe[timeframe]?.[row.symbol] ? (
-                    <Text style={styles.rowMuted}>LOADING {timeframe.toUpperCase()}…</Text>
+                    <Text style={styles.rowMuted}>Loading chart…</Text>
                   ) : candlesByTimeframe[timeframe]?.[row.symbol] ? (
                     <View style={styles.sparklineRow}>
                       <Ron1nChartTransition key={`${chartMode}:${timeframe}`}>
@@ -400,16 +381,9 @@ export default function SyndicateScreen() {
                       </Ron1nChartTransition>
                     </View>
                   ) : (
-                    <Text style={styles.rowMuted}>NO CHART DATA</Text>
+                    <Text style={styles.rowMuted}>No chart data</Text>
                   )
                 ) : null}
-
-                <View style={styles.assetBadgeRow}>
-                  <Ron1nStatusBadge
-                    tone={row.status === 'LIVE' ? 'success' : 'neutral'}
-                    label={row.status === 'LIVE' ? 'LIVE' : 'NO PRICE DATA'}
-                  />
-                </View>
               </View>
             ))
           )}
@@ -446,33 +420,24 @@ export default function SyndicateScreen() {
 function QuickAction({
   icon,
   label,
-  color,
   onPress,
-  disabled,
 }: {
   icon: keyof typeof Ionicons.glyphMap;
   label: string;
-  color: string;
-  onPress?: () => void;
-  /** No feature exists behind this slot yet - renders muted and non-
-   * interactive with a "SOON" caption rather than a dead/fake tap target. */
-  disabled?: boolean;
+  onPress: () => void;
 }) {
-  const tone = disabled ? Ron1nColors.muted : color;
-
   return (
     <TouchableOpacity
-      style={[styles.actionCard, disabled && styles.actionCardDisabled]}
-      onPress={disabled ? undefined : onPress}
-      disabled={disabled}
-      activeOpacity={0.85}
+      style={styles.actionItem}
+      onPress={onPress}
+      activeOpacity={0.75}
       accessibilityRole="button"
-      accessibilityLabel={disabled ? `${label}, coming soon` : label}
-      accessibilityState={{ disabled: Boolean(disabled) }}
+      accessibilityLabel={label}
     >
-      <Ionicons name={icon} size={20} color={tone} />
-      <Text style={[styles.actionTitle, { color: tone }]}>{label}</Text>
-      {disabled ? <Text style={styles.actionSoon}>SOON</Text> : null}
+      <View style={styles.actionIconBadge}>
+        <Ionicons name={icon} size={20} color={Ron1nColors.white} />
+      </View>
+      <Text style={styles.actionTitle}>{label}</Text>
     </TouchableOpacity>
   );
 }
@@ -485,56 +450,48 @@ const styles = StyleSheet.create({
   },
   statusRow: {
     flexDirection: 'row',
-    gap: Ron1nSpacing.sm,
-    marginBottom: Ron1nSpacing.lg,
+    alignItems: 'center',
+    backgroundColor: 'rgba(255,255,255,0.025)',
+    borderRadius: Ron1nRadii.card,
+    paddingVertical: Ron1nSpacing.lg,
+    marginBottom: Ron1nSpacing.xl,
   },
-  statusCard: {
+  statusItem: {
     flex: 1,
-    borderRadius: 18,
-    padding: Ron1nSpacing.md,
-    backgroundColor: Ron1nColors.sapphireSurface,
-    borderWidth: 1,
-    borderColor: Ron1nGlass.borderSky,
+    alignItems: 'center',
     gap: Ron1nSpacing.sm,
+  },
+  statusDivider: {
+    width: StyleSheet.hairlineWidth,
+    height: 28,
+    backgroundColor: 'rgba(255,255,255,0.08)',
   },
   statusLabel: {
-    ...Ron1nTypography.label,
-    color: Ron1nColors.gray,
+    ...Ron1nTypography.bodySecondary,
+    color: Ron1nColors.muted,
   },
   actionRow: {
     flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: Ron1nSpacing.sm,
     marginBottom: Ron1nSpacing.xl,
   },
-  actionCard: {
-    flexBasis: '31%',
-    flexGrow: 1,
-    minHeight: 84,
-    borderRadius: 18,
-    padding: Ron1nSpacing.sm,
+  actionItem: {
+    flex: 1,
+    alignItems: 'center',
+  },
+  actionIconBadge: {
+    width: 46,
+    height: 46,
+    borderRadius: 23,
     alignItems: 'center',
     justifyContent: 'center',
-    gap: Ron1nSpacing.xs,
-    backgroundColor: Ron1nColors.sapphireSurface,
-    borderWidth: 1,
-    borderColor: Ron1nGlass.borderSky,
-  },
-  actionCardDisabled: {
-    opacity: 0.55,
+    backgroundColor: 'rgba(255,255,255,0.05)',
   },
   actionTitle: {
     fontSize: 11,
-    fontWeight: '700',
-    letterSpacing: 0.4,
+    fontWeight: '500',
+    color: Ron1nColors.white,
+    marginTop: 7,
     textAlign: 'center',
-  },
-  actionSoon: {
-    fontSize: 9,
-    fontWeight: '700',
-    letterSpacing: 0.8,
-    color: Ron1nColors.disabled,
-    marginTop: -2,
   },
   sectionTitle: {
     ...Ron1nTypography.sectionTitle,
@@ -554,31 +511,29 @@ const styles = StyleSheet.create({
   chartModeToggle: {
     flexDirection: 'row',
     alignSelf: 'flex-start',
-    backgroundColor: Ron1nColors.sapphireSurface,
-    borderWidth: 1,
-    borderColor: Ron1nGlass.borderSky,
+    backgroundColor: 'rgba(255,255,255,0.04)',
     borderRadius: 999,
     padding: 3,
-    marginBottom: Ron1nSpacing.sm,
+    marginBottom: Ron1nSpacing.md,
     gap: 2,
   },
   chartModeOption: {
-    minHeight: 40,
+    minHeight: 36,
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: 16,
     borderRadius: 999,
   },
   chartModeOptionActive: {
-    backgroundColor: `${Ron1nColors.cyan}22`,
+    backgroundColor: 'rgba(255,255,255,0.08)',
   },
   chartModeOptionText: {
-    ...Ron1nTypography.label,
-    fontSize: 11,
-    color: Ron1nColors.gray,
+    fontSize: 12,
+    fontWeight: '500',
+    color: Ron1nColors.muted,
   },
   chartModeOptionTextActive: {
-    color: Ron1nColors.cyan,
+    color: Ron1nColors.white,
   },
   timeframeRow: {
     flexDirection: 'row',

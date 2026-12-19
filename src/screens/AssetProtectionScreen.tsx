@@ -146,8 +146,8 @@ export default function AssetProtectionScreen() {
   return (
     <Ron1nScreen>
         <Ron1nScreenHeader
-          title="ASSET PROTECTION"
-          subtitle="YOUR KEYS. YOUR PRIVACY. YOUR DECISION."
+          title="Asset Protection"
+          subtitle="Your keys, your privacy, your decision"
           accent="purple"
         />
 
@@ -294,7 +294,7 @@ const styles = StyleSheet.create({
     backgroundColor: Ron1nColors.sapphireSurface,
   },
   assetChipSelected: {
-    borderColor: `${Ron1nColors.purple}99`,
+    borderColor: 'rgba(255,255,255,0.08)',
     backgroundColor: `${Ron1nColors.purple}29`,
   },
   assetChipText: {
@@ -363,11 +363,11 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   actionButtonSeparate: {
-    borderColor: `${Ron1nColors.cyan}55`,
+    borderColor: 'rgba(255,255,255,0.08)',
     backgroundColor: `${Ron1nColors.cyan}12`,
   },
   actionButtonProtect: {
-    borderColor: `${Ron1nColors.neonPurple}55`,
+    borderColor: 'rgba(255,255,255,0.08)',
     backgroundColor: `${Ron1nColors.neonPurple}12`,
   },
   actionButtonText: {

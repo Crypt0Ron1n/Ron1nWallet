@@ -42,7 +42,7 @@ export default function Ron1nPressable({
         {...props}
         disabled={disabled}
         onPressIn={(event) => {
-          animate(0.985, Ron1nMotion.pressIn);
+          animate(0.97, Ron1nMotion.pressIn);
           onPressIn?.(event);
         }}
         onPressOut={(event) => {

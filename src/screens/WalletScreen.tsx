@@ -20,9 +20,9 @@ import { PriceService } from '../services/PriceService';
 import ReceiveModal, { type AssetInfo } from '../components/ReceiveModal';
 import KeyRotationModal from '../components/KeyRotationModal';
 import Ron1nAssetCard from '../components/Ron1nAssetCard';
+import Ron1nAnimatedBalance from '../components/Ron1nAnimatedBalance';
 import Ron1nCard from '../components/Ron1nCard';
 import Ron1nScreen from '../components/Ron1nScreen';
-import Ron1nScreenHeader from '../components/Ron1nScreenHeader';
 import Ron1nEmptyState from '../components/Ron1nEmptyState';
 import Ron1nStatusBadge from '../components/Ron1nStatusBadge';
 import { ProtectBeforeSendService } from '../services/security/ProtectBeforeSendService';
@@ -45,7 +45,7 @@ import { VaultService } from '../services/VaultService';
 import { WalletService } from '../services/WalletService';
 import { ReceiveIdentityService } from '../services/identity/ReceiveIdentityService';
 import type { SupportedChain } from '../services/crypto/types';
-import { Ron1nColors, Ron1nGlass, Ron1nGradients, Ron1nMonospace, Ron1nRadii } from '../theme/ron1nTheme';
+import { Ron1nColors, Ron1nGradients, Ron1nMonospace, Ron1nRadii, Ron1nSpacing, Ron1nTypography, ron1nLift } from '../theme/ron1nTheme';
 
 type WalletAsset = {
   symbol: string;
@@ -540,201 +540,181 @@ export default function WalletScreen() {
             source={require('../../assets/ron1n.png')}
             style={styles.loadingLogo}
           />
-          <ActivityIndicator size="small" color={Ron1nColors.green} />
-          <Text style={styles.loadingText}>OPENING SHOGUN VAULT</Text>
+          <ActivityIndicator size="small" color={Ron1nColors.white} />
+          <Text style={styles.loadingText}>Opening Shogun Wallet</Text>
         </View>
       </Ron1nScreen>
     );
   }
 
+  const actions: Array<{
+    icon: keyof typeof Ionicons.glyphMap;
+    label: string;
+    onPress: () => void;
+    primary?: boolean;
+    disabled?: boolean;
+  }> = [
+    { icon: 'arrow-up-circle-outline', label: 'Send', onPress: () => navigation.navigate('Send'), primary: true },
+    { icon: 'qr-code-outline', label: 'Receive', onPress: () => assets[0] && void openReceive(assets[0]), disabled: assets.length === 0 },
+    { icon: 'swap-horizontal-outline', label: 'Swap', onPress: () => navigation.navigate('Swap') },
+    { icon: 'shield-checkmark-outline', label: 'Security', onPress: () => navigation.navigate('Security') },
+  ];
+
   return (
     <Ron1nScreen>
       <StatusBar barStyle="light-content" />
 
-          <Ron1nScreenHeader
-            title="SHOGUN WALLET"
-            subtitle="RON1N SECURITY LAYER"
-            accent="gold"
-            rightActions={
-              <>
-                <TouchableOpacity
-                  onPress={() => void loadWalletAssets()}
-                  accessibilityRole="button"
-                  accessibilityLabel="Refresh wallet"
-                  style={styles.headerButton}
-                  activeOpacity={0.8}
-                >
-                  <Ionicons name="refresh-outline" size={20} color={Ron1nColors.white} />
-                </TouchableOpacity>
-
-                <TouchableOpacity
-                  onPress={() => navigation.navigate('Settings')}
-                  accessibilityRole="button"
-                  accessibilityLabel="Open settings"
-                  style={styles.headerButton}
-                  activeOpacity={0.8}
-                >
-                  <Ionicons name="settings-outline" size={20} color={Ron1nColors.white} />
-                </TouchableOpacity>
-              </>
-            }
-          />
-
-          <LinearGradient
-            colors={Ron1nGradients.sapphireHero}
-            start={{ x: 0, y: 0 }}
-            end={{ x: 1, y: 1 }}
-            style={styles.heroCard}
-          >
-            <View style={styles.heroTopRow}>
-              <Text style={styles.heroKicker}>TOTAL BALANCE</Text>
-
-              {assets[0] ? (
-                <TouchableOpacity
-                  onPress={() => void copyPrimaryAddress()}
-                  style={styles.addressPill}
-                  activeOpacity={0.8}
-                  accessibilityRole="button"
-                  accessibilityLabel={`Copy ${assets[0].symbol} address`}
-                >
-                  <Text style={styles.addressPillText}>{shortAddress(assets[0].address)}</Text>
-                  <Ionicons name="copy-outline" size={12} color={Ron1nColors.neonGreen} />
-                </TouchableOpacity>
-              ) : null}
-            </View>
-
-            <Text style={styles.heroBalance}>
-              {totalBalanceUsd === null
-                ? '— — —'
-                : `$${totalBalanceUsd.toLocaleString('en-US', {
-                    minimumFractionDigits: 2,
-                    maximumFractionDigits: 2,
-                  })}`}
-            </Text>
-            <Text style={styles.heroBody}>
-              {totalBalanceUsd === null
-                ? privacyMode
-                  ? 'Turn off Privacy Mode to see your total balance.'
-                  : 'Syncing your balances…'
-                : unpricedAssetCount > 0
-                  ? `Across ${assets.length} assets — ${unpricedAssetCount} not priced yet`
-                  : `Across ${assets.length} assets, held locally — self-custody`}
-            </Text>
-
-            <View style={styles.heroMetrics}>
-              <View style={styles.metric}>
-                <Text style={styles.metricValue}>{assets.length}</Text>
-                <Text style={styles.metricLabel}>ASSETS HELD</Text>
-              </View>
-
-              <View style={styles.metricDivider} />
-
-              <View style={styles.metric}>
-                <Text style={[styles.metricValue, { color: Ron1nColors.green }]}>
-                  {privacyMode ? 'ON' : 'OFF'}
-                </Text>
-                <Text style={styles.metricLabel}>PRIVACY MODE</Text>
+          <View style={styles.topRow}>
+            <View style={styles.brandRow}>
+              <Image source={require('../../assets/rs-gold.png')} style={styles.logo} />
+              <View>
+                <Text style={styles.brandTitle}>Shogun Wallet</Text>
+                <Text style={styles.brandSubtitle}>RON1N</Text>
               </View>
             </View>
-          </LinearGradient>
 
-          <View style={styles.actionRow}>
-            <TouchableOpacity
-              style={[styles.actionCard, styles.actionPrimary]}
-              onPress={() => navigation.navigate('Send')}
-              activeOpacity={0.85}
-            >
-              <LinearGradient
-                colors={Ron1nGradients.primaryButton}
-                start={{ x: 0, y: 0 }}
-                end={{ x: 1, y: 1 }}
-                style={styles.actionIconBadge}
+            <View style={styles.topActions}>
+              <TouchableOpacity
+                onPress={() => void loadWalletAssets()}
+                accessibilityRole="button"
+                accessibilityLabel="Refresh wallet"
+                style={styles.iconButton}
+                activeOpacity={0.75}
               >
-                <Ionicons name="arrow-up-circle-outline" size={22} color={Ron1nColors.white} />
-              </LinearGradient>
-              <Text style={styles.actionTitle}>SEND</Text>
-              <Text style={styles.actionCaption}>Review, then approve</Text>
-            </TouchableOpacity>
+                <Ionicons name="refresh-outline" size={18} color={Ron1nColors.white} />
+              </TouchableOpacity>
 
-            <TouchableOpacity
-              style={styles.actionCard}
-              onPress={() => assets[0] && void openReceive(assets[0])}
-              disabled={assets.length === 0}
-              activeOpacity={0.85}
-            >
-              <View style={[styles.actionIconBadge, { backgroundColor: `${Ron1nColors.green}18` }]}>
-                <Ionicons name="qr-code-outline" size={22} color={Ron1nColors.green} />
-              </View>
-              <Text style={[styles.actionTitle, { color: Ron1nColors.green }]}>RECEIVE</Text>
-              <Text style={styles.actionCaption}>Share your address</Text>
-            </TouchableOpacity>
-
-            <TouchableOpacity
-              style={styles.actionCard}
-              onPress={() => navigation.navigate('Security')}
-              activeOpacity={0.85}
-            >
-              <View style={[styles.actionIconBadge, { backgroundColor: `${Ron1nColors.purple}18` }]}>
-                <Ionicons name="shield-checkmark-outline" size={22} color={Ron1nColors.purple} />
-              </View>
-              <Text style={[styles.actionTitle, { color: Ron1nColors.purple }]}>
-                SECURITY
-              </Text>
-              <Text style={styles.actionCaption}>Checks & protection</Text>
-            </TouchableOpacity>
-
-            <TouchableOpacity
-              style={styles.actionCard}
-              onPress={() => navigation.navigate('Swap')}
-              activeOpacity={0.85}
-            >
-              <View style={[styles.actionIconBadge, { backgroundColor: `${Ron1nColors.neonPurple}18` }]}>
-                <Ionicons name="swap-horizontal-outline" size={22} color={Ron1nColors.neonPurple} />
-              </View>
-              <Text style={[styles.actionTitle, { color: Ron1nColors.neonPurple }]}>SWAP</Text>
-              <Text style={styles.actionCaption}>Token-to-token, on-chain</Text>
-            </TouchableOpacity>
-
-            <View style={[styles.actionCard, styles.actionCardDisabled]}>
-              <View style={[styles.actionIconBadge, { backgroundColor: `${Ron1nColors.muted}18` }]}>
-                <Ionicons name="card-outline" size={22} color={Ron1nColors.muted} />
-              </View>
-              <Text style={[styles.actionTitle, { color: Ron1nColors.muted }]}>CARD</Text>
-              <Text style={styles.actionCaption}>Coming soon</Text>
+              <TouchableOpacity
+                onPress={() => navigation.navigate('Settings')}
+                accessibilityRole="button"
+                accessibilityLabel="Open settings"
+                style={styles.iconButton}
+                activeOpacity={0.75}
+              >
+                <Ionicons name="settings-outline" size={18} color={Ron1nColors.white} />
+              </TouchableOpacity>
             </View>
           </View>
 
-          <View style={styles.sectionHeader}>
-            <View>
-              <Text style={styles.sectionTitle}>YOUR CRYPTO</Text>
-              <Text style={styles.sectionCaption}>
-                Balances and addresses across every supported chain.
-              </Text>
+          <View style={styles.heroCard}>
+            <View style={styles.heroTopRow}>
+              <Text style={styles.heroKicker}>Portfolio</Text>
+
+              <TouchableOpacity
+                onPress={togglePrivacyMode}
+                style={styles.privacyToggle}
+                activeOpacity={0.75}
+                accessibilityRole="button"
+                accessibilityLabel="Toggle balance privacy"
+                hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+              >
+                <Ionicons
+                  name={privacyMode ? 'eye-off-outline' : 'eye-outline'}
+                  size={17}
+                  color={Ron1nColors.muted}
+                />
+              </TouchableOpacity>
             </View>
+
+            {privacyMode ? (
+              <Text style={styles.heroBalance}>• • • • • •</Text>
+            ) : (
+              <Ron1nAnimatedBalance
+                value={totalBalanceUsd}
+                formatter={(v) =>
+                  `$${v.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+                }
+                style={styles.heroBalance}
+              />
+            )}
+
+            <Text style={styles.heroCaption} numberOfLines={1}>
+              {privacyMode
+                ? 'Balances hidden while Privacy Mode is on'
+                : totalBalanceUsd === null
+                  ? 'Syncing your balances…'
+                  : unpricedAssetCount > 0
+                    ? `${assets.length} assets · ${unpricedAssetCount} not priced yet`
+                    : `${assets.length} assets · held locally, self-custody`}
+            </Text>
+
+            {assets[0] ? (
+              <TouchableOpacity
+                onPress={() => void copyPrimaryAddress()}
+                style={styles.addressRow}
+                activeOpacity={0.75}
+                accessibilityRole="button"
+                accessibilityLabel={`Copy ${assets[0].symbol} address`}
+              >
+                <Text style={styles.addressText}>{shortAddress(assets[0].address)}</Text>
+                <Ionicons name="copy-outline" size={12} color={Ron1nColors.muted} />
+              </TouchableOpacity>
+            ) : null}
+          </View>
+
+          <View style={styles.actionRow}>
+            {actions.map((action) => (
+              <TouchableOpacity
+                key={action.label}
+                style={styles.actionItem}
+                onPress={action.onPress}
+                disabled={action.disabled}
+                activeOpacity={0.75}
+                accessibilityRole="button"
+                accessibilityLabel={action.label}
+              >
+                {action.primary ? (
+                  <LinearGradient
+                    colors={Ron1nGradients.primaryButton}
+                    start={{ x: 0, y: 0 }}
+                    end={{ x: 1, y: 1 }}
+                    style={styles.actionIconBadge}
+                  >
+                    <Ionicons name={action.icon} size={21} color={Ron1nColors.white} />
+                  </LinearGradient>
+                ) : (
+                  <View
+                    style={[
+                      styles.actionIconBadge,
+                      styles.actionIconBadgeFlat,
+                      action.disabled && styles.actionIconBadgeDisabled,
+                    ]}
+                  >
+                    <Ionicons
+                      name={action.icon}
+                      size={21}
+                      color={action.disabled ? Ron1nColors.disabled : Ron1nColors.white}
+                    />
+                  </View>
+                )}
+                <Text style={[styles.actionLabel, action.disabled && styles.actionLabelDisabled]}>
+                  {action.label}
+                </Text>
+              </TouchableOpacity>
+            ))}
+          </View>
+
+          <View style={styles.sectionHeader}>
+            <Text style={styles.sectionTitle}>Your crypto</Text>
 
             <TouchableOpacity
               onPress={requestManualSync}
               disabled={privacyMode || isSyncing || assets.length === 0}
-              style={[
-                styles.syncButton,
-                (privacyMode || isSyncing || assets.length === 0) &&
-                  styles.syncButtonDisabled,
-              ]}
-              activeOpacity={0.85}
+              style={styles.syncLink}
+              activeOpacity={0.75}
             >
               <Ionicons
                 name="sync-outline"
-                size={15}
-                color={privacyMode || isSyncing ? Ron1nColors.gray : Ron1nColors.green}
+                size={13}
+                color={privacyMode || isSyncing || assets.length === 0 ? Ron1nColors.disabled : Ron1nColors.muted}
               />
               <Text
                 style={[
-                  styles.syncButtonText,
-                  (privacyMode || isSyncing || assets.length === 0) &&
-                    styles.syncButtonTextDisabled,
+                  styles.syncLinkText,
+                  (privacyMode || isSyncing || assets.length === 0) && styles.syncLinkTextDisabled,
                 ]}
               >
-                {isSyncing ? 'SYNCING' : 'SYNC'}
+                {isSyncing ? 'Syncing' : 'Sync'}
               </Text>
             </TouchableOpacity>
           </View>
@@ -743,7 +723,7 @@ export default function WalletScreen() {
             <Ron1nCard>
               <Ron1nEmptyState
                 icon="wallet-outline"
-                title="NO WALLET YET"
+                title="No wallet yet"
                 message="Set up or restore your Shogun wallet to see your balances and addresses here."
               />
             </Ron1nCard>
@@ -779,58 +759,12 @@ export default function WalletScreen() {
 
           {renderSyncStatus()}
 
-          <View style={styles.securityStrip}>
-            <Ionicons name="lock-closed-outline" size={18} color={Ron1nColors.gold} />
-            <View style={styles.securityStripText}>
-              <Text style={styles.securityStripTitle}>WHY SENDING FEELS SLOWER</Text>
-              <Text style={styles.securityStripBody}>
-                Receiving is instant and risk-free. Sending takes a few extra steps
-                on purpose — reviewed, approved with biometrics, signed, and
-                confirmed on-chain before anything leaves your wallet.
-              </Text>
-            </View>
-          </View>
-
-          <View style={styles.controlsRow}>
-            <TouchableOpacity
-              onPress={togglePrivacyMode}
-              style={styles.controlPill}
-              activeOpacity={0.85}
-              accessibilityRole="button"
-              accessibilityLabel="Toggle balance privacy"
-            >
-              <Ionicons
-                name={privacyMode ? 'eye-off-outline' : 'eye-outline'}
-                size={16}
-                color={privacyMode ? Ron1nColors.neonGreen : Ron1nColors.gold}
-              />
-            </TouchableOpacity>
-
-            <TouchableOpacity
-              onPress={() => void loadWalletAssets()}
-              style={styles.controlPill}
-              activeOpacity={0.85}
-              accessibilityRole="button"
-              accessibilityLabel="Refresh wallet assets"
-            >
-              <Ionicons name="refresh-outline" size={16} color={Ron1nColors.white} />
-            </TouchableOpacity>
-
-            <View style={styles.controlCaption}>
-              <View
-                style={[
-                  styles.modeDot,
-                  { backgroundColor: privacyMode ? Ron1nColors.green : Ron1nColors.gold },
-                ]}
-              />
-              <Text style={styles.controlCaptionText}>
-                {privacyMode
-                  ? 'PRIVACY MODE ON'
-                  : lastSyncedAt
-                    ? `Updated ${new Date(lastSyncedAt).toLocaleTimeString()}`
-                    : 'LIVE SYNC AVAILABLE'}
-              </Text>
-            </View>
+          <View style={styles.footerNote}>
+            <Ionicons name="lock-closed-outline" size={14} color={Ron1nColors.muted} />
+            <Text style={styles.footerNoteText}>
+              Receiving is instant. Sending is reviewed, approved with biometrics, and
+              confirmed on-chain before anything leaves your wallet.
+            </Text>
           </View>
 
         <ManualSyncConsentModal
@@ -874,40 +808,63 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   loadingLogo: {
-    width: 72,
-    height: 72,
-    borderRadius: 20,
+    width: 64,
+    height: 64,
+    borderRadius: 18,
     resizeMode: 'contain',
-    marginBottom: 12,
+    marginBottom: 16,
   },
   loadingText: {
-    color: Ron1nColors.green,
-    marginTop: 12,
-    fontSize: 10,
-    fontWeight: '900',
-    letterSpacing: 2.2,
+    color: Ron1nColors.muted,
+    marginTop: 14,
+    ...Ron1nTypography.bodySecondary,
   },
-  headerButton: {
-    width: 44,
-    height: 44,
-    borderRadius: 13,
+  topRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: Ron1nSpacing.xl,
+  },
+  brandRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Ron1nSpacing.md,
+  },
+  logo: {
+    width: 36,
+    height: 36,
+    borderRadius: 11,
+    resizeMode: 'contain',
+  },
+  brandTitle: {
+    color: Ron1nColors.white,
+    ...Ron1nTypography.cardTitle,
+  },
+  brandSubtitle: {
+    color: Ron1nColors.muted,
+    fontSize: 10,
+    fontWeight: '600',
+    letterSpacing: 1.4,
+    marginTop: 1,
+  },
+  topActions: {
+    flexDirection: 'row',
+    gap: 8,
+  },
+  iconButton: {
+    width: 38,
+    height: 38,
+    borderRadius: 19,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: Ron1nColors.sapphireSurfaceLight,
-    borderWidth: 1,
-    borderColor: Ron1nGlass.borderSky,
+    backgroundColor: 'rgba(255,255,255,0.05)',
   },
   heroCard: {
     borderRadius: Ron1nRadii.hero,
-    padding: 22,
-    marginBottom: 12,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: Ron1nGlass.borderSky,
-    shadowColor: Ron1nColors.purple,
-    shadowOffset: { width: 0, height: 6 },
-    shadowOpacity: 0.25,
-    shadowRadius: 16,
-    elevation: 6,
+    padding: Ron1nSpacing.xl,
+    marginBottom: Ron1nSpacing.xl,
+    backgroundColor: Ron1nColors.sapphireSurfaceLight,
+    ...ron1nLift('md'),
   },
   heroTopRow: {
     flexDirection: 'row',
@@ -915,280 +872,149 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
   },
   heroKicker: {
-    color: Ron1nColors.gray,
-    fontSize: 11,
-    fontWeight: '700',
-    letterSpacing: 0.8,
+    color: Ron1nColors.muted,
+    ...Ron1nTypography.bodySecondary,
   },
-  addressPill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-    backgroundColor: `${Ron1nColors.obsidian}B3`,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: Ron1nGlass.borderSky,
-    borderRadius: Ron1nRadii.pill,
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-  },
-  addressPillText: {
-    color: Ron1nColors.gray,
-    fontSize: 10,
-    fontFamily: Ron1nMonospace.fontFamily,
+  privacyToggle: {
+    padding: 4,
   },
   heroBalance: {
     color: Ron1nColors.white,
-    fontSize: 36,
-    lineHeight: 43,
-    fontWeight: '700',
-    fontVariant: ['tabular-nums'],
-    letterSpacing: -0.8,
-    marginTop: 6,
+    ...Ron1nTypography.display,
+    marginTop: 10,
   },
-  heroBody: {
-    color: Ron1nColors.gray,
-    fontSize: 13,
-    lineHeight: 19,
-    marginTop: 8,
-    maxWidth: 310,
+  heroCaption: {
+    color: Ron1nColors.muted,
+    ...Ron1nTypography.bodySecondary,
+    marginTop: 10,
   },
-  heroMetrics: {
+  addressRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    marginTop: 16,
+    gap: 6,
+    marginTop: Ron1nSpacing.lg,
   },
-  metric: {
-    flex: 1,
-  },
-  metricValue: {
-    color: Ron1nColors.white,
-    fontSize: 22,
-    fontWeight: '900',
-  },
-  metricLabel: {
-    color: Ron1nColors.gray,
-    fontSize: 10,
-    fontWeight: '700',
-    letterSpacing: 0.5,
-    marginTop: 3,
-  },
-  metricDivider: {
-    width: 1,
-    height: 35,
-    backgroundColor: Ron1nColors.pressed,
-    marginHorizontal: 15,
+  addressText: {
+    color: Ron1nColors.muted,
+    fontSize: 11,
+    fontFamily: Ron1nMonospace.fontFamily,
   },
   actionRow: {
     flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 8,
-    marginBottom: 12,
+    marginBottom: Ron1nSpacing.xl,
   },
-  actionCard: {
-    flexBasis: '31%',
-    flexGrow: 1,
-    minHeight: 96,
-    borderRadius: 20,
-    padding: 13,
+  actionItem: {
+    flex: 1,
     alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: Ron1nColors.sapphireSurface,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: Ron1nGlass.borderSky,
-  },
-  actionPrimary: {
-    backgroundColor: `${Ron1nColors.neonPurple}18`,
-    borderColor: `${Ron1nColors.neonPurple}55`,
-  },
-  actionCardDisabled: {
-    opacity: 0.55,
   },
   actionIconBadge: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
+    width: 48,
+    height: 48,
+    borderRadius: 24,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  actionTitle: {
+  actionIconBadgeFlat: {
+    backgroundColor: 'rgba(255,255,255,0.05)',
+  },
+  actionIconBadgeDisabled: {
+    backgroundColor: 'rgba(255,255,255,0.025)',
+  },
+  actionLabel: {
     color: Ron1nColors.white,
-    fontSize: 11,
-    fontWeight: '700',
-    letterSpacing: 0.5,
-    marginTop: 7,
+    fontSize: 12,
+    fontWeight: '500',
+    marginTop: 8,
   },
-  actionCaption: {
-    color: Ron1nColors.muted,
-    fontSize: 10,
-    lineHeight: 14,
-    textAlign: 'center',
-    marginTop: 4,
-  },
-  controlsRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    marginTop: 16,
-  },
-  controlPill: {
-    width: 34,
-    height: 34,
-    borderRadius: 12,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: Ron1nColors.sapphireSurface,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: Ron1nGlass.borderSky,
-  },
-  controlCaption: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    flex: 1,
-    minHeight: 34,
-    paddingHorizontal: 12,
-    borderRadius: 12,
-    backgroundColor: Ron1nColors.sapphireSurface,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: Ron1nGlass.borderSky,
-  },
-  modeDot: {
-    width: 8,
-    height: 8,
-    borderRadius: 99,
-    marginRight: 9,
-  },
-  controlCaptionText: {
-    color: Ron1nColors.gray,
-    fontSize: 9,
-    fontWeight: '800',
-    letterSpacing: 0.8,
+  actionLabelDisabled: {
+    color: Ron1nColors.disabled,
   },
   sectionHeader: {
     flexDirection: 'row',
-    alignItems: 'flex-end',
+    alignItems: 'center',
     justifyContent: 'space-between',
-    marginBottom: 8,
+    marginBottom: Ron1nSpacing.md,
   },
   sectionTitle: {
     color: Ron1nColors.white,
-    fontSize: 14,
-    fontWeight: '900',
-    letterSpacing: 2,
+    ...Ron1nTypography.cardTitle,
   },
-  sectionCaption: {
-    color: Ron1nColors.muted,
-    fontSize: 11,
-    marginTop: 3,
-  },
-  syncButton: {
-    minWidth: 74,
-    height: 34,
-    borderRadius: 11,
-    paddingHorizontal: 10,
+  syncLink: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
     gap: 5,
-    backgroundColor: `${Ron1nColors.green}10`,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: `${Ron1nColors.green}44`,
+    paddingVertical: 4,
+    paddingHorizontal: 4,
   },
-  syncButtonDisabled: {
-    backgroundColor: Ron1nColors.surface,
-    borderColor: Ron1nColors.pressed,
+  syncLinkText: {
+    color: Ron1nColors.muted,
+    fontSize: 12,
+    fontWeight: '500',
   },
-  syncButtonText: {
-    color: Ron1nColors.green,
-    fontSize: 8,
-    fontWeight: '900',
-    letterSpacing: 1,
-  },
-  syncButtonTextDisabled: {
-    color: Ron1nColors.gray,
+  syncLinkTextDisabled: {
+    color: Ron1nColors.disabled,
   },
   assetList: {
-    paddingBottom: 8,
+    paddingBottom: 4,
   },
   label: {
-    color: Ron1nColors.gray,
-    fontSize: 9,
-    letterSpacing: 2,
-    marginBottom: 8,
+    color: Ron1nColors.muted,
+    ...Ron1nTypography.label,
+    marginBottom: Ron1nSpacing.sm,
   },
   statusBody: {
-    color: Ron1nColors.gray,
-    fontSize: 11,
-    lineHeight: 18,
+    color: Ron1nColors.muted,
+    ...Ron1nTypography.bodySecondary,
     marginTop: 3,
   },
   syncGoodRow: {
-    marginTop: 8,
+    marginTop: Ron1nSpacing.sm,
   },
   issueList: {
-    gap: 7,
-    marginTop: 9,
+    gap: Ron1nSpacing.sm,
+    marginTop: Ron1nSpacing.md,
   },
   issueRow: {
-    borderRadius: 12,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: `${Ron1nColors.danger}44`,
-    backgroundColor: `${Ron1nColors.danger}12`,
-    padding: 9,
+    borderRadius: 14,
+    backgroundColor: `${Ron1nColors.danger}0F`,
+    padding: Ron1nSpacing.md,
   },
   issueHeader: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginBottom: 6,
+    marginBottom: Ron1nSpacing.xs + 2,
   },
   issueSymbol: {
     color: Ron1nColors.danger,
-    fontSize: 9,
-    fontWeight: '900',
-    letterSpacing: 1.5,
+    fontSize: 11,
+    fontWeight: '700',
   },
   issueText: {
     color: Ron1nColors.gray,
-    fontSize: 10,
-    lineHeight: 15,
+    ...Ron1nTypography.caption,
   },
   emptyTitle: {
-    color: Ron1nColors.gold,
-    fontSize: 14,
-    fontWeight: '900',
-    letterSpacing: 1.5,
+    color: Ron1nColors.white,
+    ...Ron1nTypography.cardTitle,
   },
   emptyText: {
-    color: Ron1nColors.gray,
-    fontSize: 12,
-    lineHeight: 18,
+    color: Ron1nColors.muted,
+    ...Ron1nTypography.bodySecondary,
     marginTop: 7,
   },
-  securityStrip: {
+  footerNote: {
     flexDirection: 'row',
-    alignItems: 'center',
-    borderRadius: 17,
-    padding: 13,
-    marginTop: 8,
-    backgroundColor: `${Ron1nColors.gold}0A`,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: `${Ron1nColors.gold}2A`,
+    alignItems: 'flex-start',
+    gap: 10,
+    paddingTop: Ron1nSpacing.lg,
+    marginTop: Ron1nSpacing.sm,
   },
-  securityStripText: {
+  footerNoteText: {
     flex: 1,
-    marginLeft: 10,
-  },
-  securityStripTitle: {
-    color: Ron1nColors.gold,
-    fontSize: 8,
-    fontWeight: '900',
-    letterSpacing: 1.4,
-  },
-  securityStripBody: {
     color: Ron1nColors.muted,
-    fontSize: 8,
-    lineHeight: 13,
-    marginTop: 3,
+    ...Ron1nTypography.caption,
+    marginTop: 1,
   },
 });
 

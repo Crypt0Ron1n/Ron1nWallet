@@ -7,9 +7,10 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import * as Haptics from 'expo-haptics';
 import Ron1nTabIndicator from './Ron1nTabIndicator';
 
-import { Ron1nColors, Ron1nGlass } from '../theme/ron1nTheme';
+import { Ron1nColors } from '../theme/ron1nTheme';
 
 type Props = {
   state: any;
@@ -40,7 +41,7 @@ const iconMap: Record<
   },
 };
 
-// (the supported-chains catalog), AssetProtection, and Disclosures
+// Assets (the supported-chains catalog), AssetProtection, and Disclosures
 // (legal/policy text) are still fully navigable - just via a button inside
 // Wallet/Security/Settings instead of taking a slot here - since they're
 // reference/drill-down screens, not top-level destinations. Syndicate and
@@ -49,7 +50,6 @@ const iconMap: Record<
 // own entry point) - see App.tsx for the single flat navigator this bar
 // now drives.
 const BAR_ROUTE_NAMES = ['Syndicate', 'Wallet', 'Send', 'Activity', 'Settings', 'Security'];
-const ITEM_WIDTH = 68;
 
 export default function Ron1nTabBar({ state, descriptors, navigation }: Props) {
   const [layout, setLayout] = useState({ width: 0, height: 0 });
@@ -61,7 +61,7 @@ export default function Ron1nTabBar({ state, descriptors, navigation }: Props) {
   return (
     <SafeAreaView edges={['bottom', 'left', 'right']} style={styles.wrap}>
       <View style={styles.bar} onLayout={(event) => { const { width, height } = event.nativeEvent.layout; setLayout({ width, height }); }}>
-          <Ron1nTabIndicator index={selectedIndex} itemWidth={Math.max(0, layout.width - 2 * StyleSheet.hairlineWidth) / Math.max(1, barRoutes.length)} height={Math.max(0, layout.height - 8 - 2 * StyleSheet.hairlineWidth)} />
+          <Ron1nTabIndicator index={selectedIndex} itemWidth={Math.max(0, layout.width) / Math.max(1, barRoutes.length)} height={Math.max(0, layout.height - 10)} />
           {barRoutes.map((route: any) => {
             const focused = route.key === activeRoute?.key;
             const options = descriptors[route.key]?.options || {};
@@ -79,6 +79,7 @@ export default function Ron1nTabBar({ state, descriptors, navigation }: Props) {
               });
 
               if (!focused && !event.defaultPrevented) {
+                void Haptics.selectionAsync().catch(() => {});
                 navigation.navigate(route.name);
               }
             };
@@ -90,24 +91,20 @@ export default function Ron1nTabBar({ state, descriptors, navigation }: Props) {
                 accessibilityLabel={String(label)}
                 accessibilityState={{ selected: focused }}
                 onPress={onPress}
-                style={[styles.item, focused && layout.width === 0 && styles.initialActive]}
-                activeOpacity={0.8}
+                style={styles.item}
+                activeOpacity={0.75}
               >
                 <Ionicons
                   name={focused ? icons.active : icons.inactive}
-                  size={21}
-                  color={focused ? Ron1nColors.neonPurple : Ron1nColors.gray}
+                  size={22}
+                  color={focused ? Ron1nColors.white : Ron1nColors.muted}
                 />
 
-                <Text
-                  numberOfLines={1}
-                  style={[
-                    styles.label,
-                    { color: focused ? Ron1nColors.white : Ron1nColors.gray },
-                  ]}
-                >
-                  {String(label).toUpperCase()}
-                </Text>
+                {focused ? (
+                  <Text numberOfLines={1} style={styles.label}>
+                    {String(label)}
+                  </Text>
+                ) : null}
               </TouchableOpacity>
             );
           })}
@@ -119,16 +116,14 @@ export default function Ron1nTabBar({ state, descriptors, navigation }: Props) {
 const styles = StyleSheet.create({
   wrap: {
     backgroundColor: Ron1nColors.abyss,
-    paddingHorizontal: 10,
-    paddingTop: 4,
+    paddingHorizontal: 8,
+    paddingTop: 6,
     paddingBottom: 6,
   },
   bar: {
-    minHeight: 60,
-    borderRadius: 18,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: Ron1nGlass.borderSkyStrong,
-    backgroundColor: Ron1nColors.sapphireModal,
+    minHeight: 58,
+    borderRadius: 22,
+    backgroundColor: 'rgba(255,255,255,0.035)',
     flexDirection: 'row',
     alignItems: 'stretch',
     overflow: 'hidden',
@@ -136,18 +131,18 @@ const styles = StyleSheet.create({
   item: {
     flex: 1,
     minWidth: 0,
-    minHeight: 58,
-    borderRadius: 13,
+    minHeight: 56,
+    borderRadius: 16,
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: 2,
+    gap: 3,
   },
-  initialActive: { backgroundColor: `${Ron1nColors.neonPurple}23` },
   label: {
-    marginTop: 4,
     fontSize: 10,
-    lineHeight: 13,
-    fontWeight: '700',
-    letterSpacing: 0.35,
+    lineHeight: 12,
+    fontWeight: '600',
+    letterSpacing: 0.1,
+    color: Ron1nColors.white,
   },
 });

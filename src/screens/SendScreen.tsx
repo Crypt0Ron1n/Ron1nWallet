@@ -36,7 +36,7 @@ import { SecurityPolicyService } from '../services/SecurityPolicyService';
 import type { SecurityPolicyResult } from '../services/SecurityPolicyEngine';
 import type { TransactionIntent } from '../services/transactions/TransactionIntent';
 import type { SignedPayload } from '../services/crypto/types';
-import { Ron1nColors, Ron1nGlass, Ron1nMonospace, Ron1nRadii, type Ron1nStatusTone } from '../theme/ron1nTheme';
+import { Ron1nColors, Ron1nGlass, Ron1nMonospace, Ron1nRadii, Ron1nSpacing, Ron1nTypography, ron1nLift, type Ron1nStatusTone } from '../theme/ron1nTheme';
 import { ProtectBeforeSendService } from '../services/security/ProtectBeforeSendService';
 import { IdentityRegistryService } from '../services/identity/IdentityRegistryService';
 import { TransactionLifecycleService } from '../services/transactions/TransactionLifecycleService';
@@ -541,13 +541,13 @@ export default function SendScreen() {
   return (
     <Ron1nScreen>
           <Ron1nScreenHeader
-            title="SEND REVIEW"
-            subtitle="Reviewed, confirmed, signed, and verified before anything reaches the network"
-            accent="blue"
+            title="Send"
+            subtitle="Reviewed, signed, and verified before anything reaches the network"
+            accent="purple"
           />
 
           <Ron1nCard>
-            <Text style={styles.label}>SELECT ASSET & KEY HYGIENE</Text>
+            <Text style={styles.label}>Asset</Text>
 
             <TouchableOpacity style={styles.selectorButton} onPress={() => setSelectorOpen(true)}>
               <View>
@@ -564,7 +564,7 @@ export default function SendScreen() {
                   This address has received funds and must be rotated to a fresh address before
                   it can send. Why: sending exposes this address's public key on-chain, which
                   would permanently link everything it has ever received to this outgoing
-                  transaction. Tap "INSPECT & ROTATE KEYS" below, then "ROTATE ADDRESS NOW" to
+                  transaction. Tap "Inspect & rotate keys" below, then "Rotate address now" to
                   sweep your balance to a fresh address first.
                 </Text>
               </View>
@@ -574,10 +574,10 @@ export default function SendScreen() {
               style={styles.rotationTriggerButton}
               onPress={() => setRotationModalOpen(true)}
             >
-              <Text style={styles.rotationTriggerText}>INSPECT & ROTATE KEYS</Text>
+              <Text style={styles.rotationTriggerText}>Inspect & rotate keys</Text>
             </TouchableOpacity>
 
-            <Text style={styles.label}>SEND MODE</Text>
+            <Text style={styles.label}>Send mode</Text>
 
             <View style={styles.modeRow}>
               <TouchableOpacity
@@ -593,7 +593,7 @@ export default function SendScreen() {
                     sendMode === 'EXACT_SEND' && styles.modeButtonTextActive,
                   ]}
                 >
-                  EXACT SEND
+                  Exact send
                 </Text>
               </TouchableOpacity>
 
@@ -610,7 +610,7 @@ export default function SendScreen() {
                     sendMode === 'SPEND_TOTAL' && styles.modeButtonTextActive,
                   ]}
                 >
-                  SPEND TOTAL
+                  Spend total
                 </Text>
               </TouchableOpacity>
             </View>
@@ -621,7 +621,7 @@ export default function SendScreen() {
                 : 'You spend the entered total. Network fee reduces what recipient receives.'}
             </Text>
 
-            <Text style={styles.label}>SECURITY PROFILE</Text>
+            <Text style={styles.label}>Security profile</Text>
             <View style={styles.modeRow}>
               {(['STANDARD', 'PROTECTED', 'MAXIMUM'] as const).map((profile) => (
                 <TouchableOpacity
@@ -638,7 +638,7 @@ export default function SendScreen() {
                       securityProfile === profile && styles.modeButtonTextActive,
                     ]}
                   >
-                    {profile}
+                    {profile.charAt(0) + profile.slice(1).toLowerCase()}
                   </Text>
                 </TouchableOpacity>
               ))}
@@ -647,7 +647,7 @@ export default function SendScreen() {
               Standard evaluates exposure. Protected requires rotation when exposure is unknown or elevated. Maximum requires rotation and migration.
             </Text>
 
-            <Text style={styles.label}>RECIPIENT</Text>
+            <Text style={styles.label}>Recipient</Text>
             <TextInput
               style={styles.input}
               value={recipient}
@@ -657,13 +657,13 @@ export default function SendScreen() {
               autoCapitalize="none"
             />
 
-            <Text style={styles.label}>AMOUNT {asset.symbol}</Text>
+            <Text style={styles.label}>Amount ({asset.symbol})</Text>
             <TextInput
-              style={styles.input}
+              style={styles.amountInput}
               value={amountAsset}
               onChangeText={setAmountAsset}
-              placeholder={`0.00 ${asset.symbol}`}
-              placeholderTextColor={Ron1nColors.muted}
+              placeholder={`0.00`}
+              placeholderTextColor={Ron1nColors.disabled}
               keyboardType="decimal-pad"
               autoCapitalize="none"
             />
@@ -672,7 +672,7 @@ export default function SendScreen() {
               Enter the exact quantity of {asset.symbol} to send. This is the blockchain amount, not a USD value.
             </Text>
 
-            <Text style={styles.label}>OPTIONAL USD DISPLAY VALUE</Text>
+            <Text style={styles.label}>Optional USD display value</Text>
             <TextInput
               style={styles.input}
               value={amountUsd}
@@ -682,18 +682,18 @@ export default function SendScreen() {
               keyboardType="decimal-pad"
             />
 
-            <Text style={styles.label}>NETWORK FEE</Text>
+            <Text style={styles.label}>Network fee</Text>
             <View style={styles.input}>
               <Text style={{ color: Ron1nColors.white }}>
                 {networkFeeEth
                   ? `${networkFeeEth} ${asset.symbol} (live, from current gas price)`
-                  : 'Tap REVIEW SEND to fetch the live network fee'}
+                  : 'Tap Review Send to fetch the live network fee'}
               </Text>
             </View>
 
             {previewQuote && (
               <View style={styles.quoteBox}>
-                <Text style={styles.quoteTitle}>FEE PREVIEW</Text>
+                <Text style={styles.quoteTitle}>Fee preview</Text>
 
                 <View style={styles.quoteRow}>
                   <Text style={styles.quoteLabel}>Recipient receives</Text>
@@ -738,7 +738,7 @@ export default function SendScreen() {
           </Ron1nCard>
 
           <View style={styles.warningCard}>
-            <Text style={styles.warningTitle}>NETWORK FEE NOTICE</Text>
+            <Text style={styles.warningTitle}>Network fee notice</Text>
             <Text style={styles.warningText}>
               {SecurityPolicyService.getFeeDisclosure()}
             </Text>
@@ -758,7 +758,7 @@ export default function SendScreen() {
         <Modal visible={selectorOpen} animationType={reduceMotion ? 'none' : 'slide'} transparent onRequestClose={() => setSelectorOpen(false)}>
           <View style={styles.modalOverlay}>
             <View style={styles.modalCard}>
-              <Text style={styles.modalTitle}>SELECT ASSET</Text>
+              <Text style={styles.modalTitle}>Select asset</Text>
 
               <ScrollView showsVerticalScrollIndicator={false}>
                 {SEND_REVIEW_ASSETS.map((item) => (
@@ -793,7 +793,7 @@ export default function SendScreen() {
         <Modal visible={reviewOpen} animationType={reduceMotion ? 'none' : 'slide'} transparent onRequestClose={() => setReviewOpen(false)}>
           <View style={styles.modalOverlay}>
             <View style={styles.modalCard}>
-              <Text style={styles.modalTitle}>REVIEW TRANSACTION</Text>
+              <Text style={styles.modalTitle}>Review transaction</Text>
 
               <ScrollView showsVerticalScrollIndicator={false}>
               {feeQuote && (
@@ -845,7 +845,7 @@ export default function SendScreen() {
                   {recipientPoisoningWarning && (
                     <View style={styles.poisoningBox}>
                       <View style={styles.policyHeader}>
-                        <Text style={styles.poisoningTitle}>VERIFY THIS ADDRESS</Text>
+                        <Text style={styles.poisoningTitle}>Verify this address</Text>
                         <Ron1nStatusBadge tone="danger" label="LOOK-ALIKE" />
                       </View>
                       <Text style={styles.poisoningText}>
@@ -861,7 +861,7 @@ export default function SendScreen() {
               {policyResult && (
                 <View style={styles.policyBox}>
                   <View style={styles.policyHeader}>
-                    <Text style={styles.policyTitle}>SECURITY POLICY</Text>
+                    <Text style={styles.policyTitle}>Security policy</Text>
                     <Ron1nStatusBadge
                       tone={policyDecisionTone(policyResult.decision)}
                       label={policyResult.decision.replace(/_/g, ' ')}
@@ -931,127 +931,121 @@ export default function SendScreen() {
 
 const styles = StyleSheet.create({
   label: {
-    color: Ron1nColors.gray,
-    fontSize: 11,
-    fontWeight: '700',
-    letterSpacing: 0.6,
-    marginBottom: 8,
-    marginTop: 14,
+    ...Ron1nTypography.label,
+    color: Ron1nColors.muted,
+    marginBottom: Ron1nSpacing.sm,
+    marginTop: Ron1nSpacing.lg,
   },
   selectorButton: {
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: `${Ron1nColors.blue}55`,
-    backgroundColor: `${Ron1nColors.blue}10`,
-    borderRadius: 16,
-    padding: 16,
+    backgroundColor: 'rgba(255,255,255,0.04)',
+    borderRadius: Ron1nRadii.card,
+    padding: Ron1nSpacing.lg,
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
   },
   selectorSymbol: {
-    color: Ron1nColors.blue,
+    color: Ron1nColors.white,
     fontSize: 18,
-    fontWeight: '900',
+    fontWeight: '700',
   },
   selectorName: {
-    color: Ron1nColors.gray,
-    fontSize: 11,
-    marginTop: 5,
+    color: Ron1nColors.muted,
+    fontSize: 12,
+    marginTop: 4,
   },
   selectorCategory: {
-    color: Ron1nColors.green,
-    fontSize: 10,
-    fontWeight: '900',
+    color: Ron1nColors.muted,
+    fontSize: 11,
+    fontWeight: '500',
   },
   rotationWarningBox: {
-    marginTop: 12,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: `${Ron1nColors.gold}66`,
-    backgroundColor: `${Ron1nColors.gold}0D`,
-    borderRadius: 14,
-    padding: 12,
+    marginTop: Ron1nSpacing.md,
+    backgroundColor: `${Ron1nColors.amber}12`,
+    borderRadius: Ron1nRadii.md,
+    padding: Ron1nSpacing.md,
   },
   rotationWarningText: {
-    color: Ron1nColors.gold,
-    fontSize: 11,
-    lineHeight: 17,
+    color: Ron1nColors.amber,
+    fontSize: 12,
+    lineHeight: 18,
   },
   rotationTriggerButton: {
-    marginTop: 10,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: `${Ron1nColors.gold}66`,
-    backgroundColor: `${Ron1nColors.gold}0D`,
-    borderRadius: 12,
-    paddingVertical: 10,
+    marginTop: Ron1nSpacing.sm,
+    backgroundColor: `${Ron1nColors.amber}0C`,
+    borderRadius: Ron1nRadii.sm,
+    paddingVertical: 12,
     alignItems: 'center',
   },
   rotationTriggerText: {
-    color: Ron1nColors.gold,
-    fontSize: 10,
-    fontWeight: '900',
-    letterSpacing: 1,
+    color: Ron1nColors.amber,
+    fontSize: 12,
+    fontWeight: '600',
   },
   modeRow: {
     flexDirection: 'row',
-    gap: 10,
+    backgroundColor: 'rgba(255,255,255,0.04)',
+    borderRadius: Ron1nRadii.md,
+    padding: 3,
+    gap: 2,
   },
   modeButton: {
     flex: 1,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: Ron1nColors.border,
-    borderRadius: 14,
-    paddingVertical: 12,
+    borderRadius: Ron1nRadii.sm,
+    paddingVertical: 11,
     alignItems: 'center',
-    backgroundColor: Ron1nColors.inputBg,
   },
   modeButtonActive: {
-    borderColor: `${Ron1nColors.green}66`,
-    backgroundColor: `${Ron1nColors.green}15`,
+    backgroundColor: 'rgba(255,255,255,0.09)',
   },
   modeButtonText: {
-    color: Ron1nColors.gray,
-    fontSize: 11,
-    fontWeight: '700',
+    color: Ron1nColors.muted,
+    fontSize: 12,
+    fontWeight: '500',
   },
   modeButtonTextActive: {
-    color: Ron1nColors.green,
+    color: Ron1nColors.white,
+    fontWeight: '600',
   },
   modeHelp: {
-    color: Ron1nColors.gray,
-    marginTop: 10,
-    fontSize: 11,
-    lineHeight: 17,
+    color: Ron1nColors.muted,
+    marginTop: Ron1nSpacing.sm,
+    ...Ron1nTypography.caption,
   },
   amountHelp: {
     color: Ron1nColors.muted,
-    fontSize: 10,
-    lineHeight: 16,
-    marginTop: 7,
+    ...Ron1nTypography.caption,
+    marginTop: 6,
   },
   input: {
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: Ron1nColors.border,
     borderRadius: Ron1nRadii.input,
     padding: 14,
     color: Ron1nColors.white,
-    backgroundColor: Ron1nColors.inputBg,
+    backgroundColor: 'rgba(255,255,255,0.04)',
     fontFamily: Ron1nMonospace.fontFamily,
     fontSize: 14,
     minHeight: 50,
   },
+  amountInput: {
+    borderRadius: Ron1nRadii.card,
+    paddingVertical: Ron1nSpacing.lg,
+    paddingHorizontal: Ron1nSpacing.lg,
+    color: Ron1nColors.white,
+    backgroundColor: 'rgba(255,255,255,0.04)',
+    fontSize: 32,
+    fontWeight: '700',
+    fontVariant: ['tabular-nums'],
+  },
   quoteBox: {
-    marginTop: 18,
-    padding: 14,
-    backgroundColor: Ron1nColors.surface,
-    borderRadius: 16,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: `${Ron1nColors.blue}44`,
+    marginTop: Ron1nSpacing.lg,
+    padding: Ron1nSpacing.md,
+    backgroundColor: 'rgba(255,255,255,0.03)',
+    borderRadius: Ron1nRadii.md,
   },
   quoteTitle: {
-    color: Ron1nColors.blue,
-    fontSize: 10,
-    fontWeight: '900',
-    marginBottom: 10,
+    ...Ron1nTypography.label,
+    color: Ron1nColors.muted,
+    marginBottom: Ron1nSpacing.sm,
   },
   quoteRow: {
     flexDirection: 'row',
@@ -1060,65 +1054,51 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   quoteLabel: {
-    color: Ron1nColors.gray,
-    fontSize: 11,
+    color: Ron1nColors.muted,
+    fontSize: 12,
   },
   quoteLabelStrong: {
     color: Ron1nColors.white,
-    fontSize: 12,
-    fontWeight: '900',
+    fontSize: 13,
+    fontWeight: '600',
   },
   quoteValue: {
     color: Ron1nColors.white,
-    fontSize: 12,
-    fontWeight: '900',
+    fontSize: 13,
+    fontWeight: '600',
   },
   quoteValueStrong: {
-    color: Ron1nColors.green,
-    fontSize: 13,
-    fontWeight: '900',
+    color: Ron1nColors.white,
+    fontSize: 14,
+    fontWeight: '700',
   },
   quoteWarning: {
-    color: Ron1nColors.gold,
-    fontSize: 11,
+    color: Ron1nColors.amber,
+    fontSize: 12,
     lineHeight: 17,
-    marginTop: 12,
+    marginTop: Ron1nSpacing.md,
   },
   divider: {
-    height: 1,
-    backgroundColor: Ron1nColors.border,
-    marginTop: 12,
-  },
-  reviewButton: {
-    marginTop: 24,
-    backgroundColor: Ron1nColors.purple,
-    padding: 15,
-    borderRadius: 16,
-    alignItems: 'center',
-  },
-  reviewButtonText: {
-    color: Ron1nColors.white,
-    fontWeight: '900',
-    fontSize: 12,
+    height: StyleSheet.hairlineWidth,
+    backgroundColor: 'rgba(255,255,255,0.1)',
+    marginTop: Ron1nSpacing.md,
   },
   warningCard: {
-    marginTop: 4,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: `${Ron1nColors.gold}66`,
-    backgroundColor: `${Ron1nColors.gold}0D`,
-    borderRadius: 18,
-    padding: 16,
+    marginTop: Ron1nSpacing.sm,
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 10,
+    paddingHorizontal: Ron1nSpacing.sm,
   },
   warningTitle: {
-    color: Ron1nColors.gold,
-    fontSize: 11,
-    fontWeight: '900',
+    color: Ron1nColors.muted,
+    fontSize: 12,
+    fontWeight: '600',
   },
   warningText: {
-    color: Ron1nColors.gray,
-    fontSize: 11,
-    lineHeight: 18,
-    marginTop: 8,
+    color: Ron1nColors.muted,
+    ...Ron1nTypography.caption,
+    marginTop: 4,
   },
   modalOverlay: {
     flex: 1,
@@ -1130,151 +1110,129 @@ const styles = StyleSheet.create({
     backgroundColor: Ron1nColors.sapphireModal,
     borderTopLeftRadius: Ron1nRadii.modal,
     borderTopRightRadius: Ron1nRadii.modal,
-    padding: 24,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: `${Ron1nColors.purple}66`,
+    padding: Ron1nSpacing.xl,
+    ...ron1nLift('lg'),
   },
   modalTitle: {
     color: Ron1nColors.white,
-    fontSize: 18,
-    fontWeight: '900',
-    marginBottom: 12,
+    ...Ron1nTypography.screenTitle,
+    marginBottom: Ron1nSpacing.md,
   },
   assetOption: {
-    borderBottomWidth: 1,
-    borderBottomColor: Ron1nGlass.borderSky,
-    paddingVertical: 13,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: 'rgba(255,255,255,0.07)',
+    paddingVertical: Ron1nSpacing.md,
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
   },
   optionSymbol: {
-    color: Ron1nColors.green,
-    fontSize: 14,
-    fontWeight: '900',
+    color: Ron1nColors.white,
+    fontSize: 15,
+    fontWeight: '600',
   },
   optionName: {
-    color: Ron1nColors.gray,
-    fontSize: 11,
-    marginTop: 4,
+    color: Ron1nColors.muted,
+    fontSize: 12,
+    marginTop: 3,
   },
   optionCategory: {
-    color: Ron1nColors.blue,
-    fontSize: 9,
-    fontWeight: '900',
+    color: Ron1nColors.muted,
+    fontSize: 11,
   },
   reviewLine: {
-    color: Ron1nColors.green,
-    marginTop: 12,
+    color: Ron1nColors.muted,
+    fontSize: 13,
+    marginTop: Ron1nSpacing.sm,
   },
   reviewBox: {
-    marginTop: 16,
-    padding: 14,
-    borderRadius: 16,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: `${Ron1nColors.green}44`,
-    backgroundColor: `${Ron1nColors.green}0D`,
+    marginTop: Ron1nSpacing.lg,
+    padding: Ron1nSpacing.md,
+    borderRadius: Ron1nRadii.md,
+    backgroundColor: 'rgba(255,255,255,0.03)',
   },
   reviewAddress: {
-    color: Ron1nColors.purple,
-    marginTop: 14,
+    color: Ron1nColors.white,
+    fontSize: 12,
+    marginTop: Ron1nSpacing.md,
     fontFamily: Ron1nMonospace.fontFamily,
   },
   policyBox: {
-    marginTop: 16,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: `${Ron1nColors.gold}66`,
-    borderRadius: 14,
-    padding: 12,
-    backgroundColor: `${Ron1nColors.gold}0D`,
+    marginTop: Ron1nSpacing.lg,
+    borderRadius: Ron1nRadii.md,
+    padding: Ron1nSpacing.md,
+    backgroundColor: 'rgba(255,255,255,0.03)',
   },
   poisoningBox: {
-    marginTop: 10,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: `${Ron1nColors.danger}66`,
-    borderRadius: 14,
-    padding: 12,
-    backgroundColor: `${Ron1nColors.danger}12`,
+    marginTop: Ron1nSpacing.sm,
+    borderRadius: Ron1nRadii.md,
+    padding: Ron1nSpacing.md,
+    backgroundColor: `${Ron1nColors.danger}14`,
   },
   poisoningTitle: {
     color: Ron1nColors.danger,
-    fontSize: 10,
-    fontWeight: '900',
+    fontSize: 12,
+    fontWeight: '700',
   },
   poisoningText: {
     color: Ron1nColors.danger,
-    fontSize: 10,
-    lineHeight: 16,
+    fontSize: 12,
+    lineHeight: 17,
   },
   cancelButtonWrap: {
-    marginTop: 10,
+    marginTop: Ron1nSpacing.sm,
   },
   reviewButtonWrap: {
-    marginTop: 18,
+    marginTop: Ron1nSpacing.xl,
   },
   policyHeader: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginBottom: 8,
+    marginBottom: Ron1nSpacing.sm,
   },
   policyTitle: {
-    color: Ron1nColors.gold,
-    fontSize: 10,
-    fontWeight: '900',
+    color: Ron1nColors.white,
+    fontSize: 12,
+    fontWeight: '600',
   },
   policyWarning: {
-    color: Ron1nColors.gold,
-    fontSize: 10,
-    lineHeight: 16,
-    marginTop: 8,
+    color: Ron1nColors.amber,
+    fontSize: 12,
+    lineHeight: 17,
+    marginTop: Ron1nSpacing.sm,
   },
   providerBox: {
-    marginTop: 16,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: Ron1nGlass.borderSky,
-    borderRadius: 14,
-    padding: 12,
-    backgroundColor: Ron1nColors.surface,
+    marginTop: Ron1nSpacing.lg,
+    borderRadius: Ron1nRadii.md,
+    padding: Ron1nSpacing.md,
+    backgroundColor: 'rgba(255,255,255,0.03)',
   },
   providerText: {
-    color: Ron1nColors.gray,
-    fontSize: 10,
-    lineHeight: 16,
+    color: Ron1nColors.muted,
+    fontSize: 12,
+    lineHeight: 17,
   },
   checkBox: {
-    marginTop: 22,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: Ron1nColors.border,
-    borderRadius: 14,
-    padding: 14,
+    marginTop: Ron1nSpacing.xl,
+    borderRadius: Ron1nRadii.md,
+    padding: Ron1nSpacing.md,
+    backgroundColor: 'rgba(255,255,255,0.03)',
   },
   checkBoxActive: {
-    borderColor: `${Ron1nColors.green}66`,
-    backgroundColor: `${Ron1nColors.green}15`,
+    backgroundColor: 'rgba(255,255,255,0.07)',
   },
   checkText: {
-    color: Ron1nColors.gray,
-    fontSize: 12,
-    lineHeight: 18,
-  },
-  confirmButton: {
-    marginTop: 18,
-    backgroundColor: Ron1nColors.green,
-    padding: 15,
-    borderRadius: 16,
-    alignItems: 'center',
-  },
-  confirmButtonText: {
-    color: Ron1nColors.black,
-    fontWeight: '900',
+    color: Ron1nColors.muted,
+    fontSize: 13,
+    lineHeight: 19,
   },
   cancelButton: {
-    padding: 15,
+    padding: Ron1nSpacing.md,
     alignItems: 'center',
   },
   cancelButtonText: {
-    color: Ron1nColors.gray,
+    color: Ron1nColors.muted,
   },
 });
 

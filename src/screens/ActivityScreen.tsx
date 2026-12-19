@@ -610,8 +610,8 @@ export default function ActivityScreen() {
   return (
     <Ron1nScreen>
         <Ron1nScreenHeader
-          title="ACTIVITY"
-          subtitle="PRIVATE + CHAIN LEDGER"
+          title="Activity"
+          subtitle="Private and chain ledger"
           accent="gold"
         />
 
@@ -642,7 +642,7 @@ const styles = StyleSheet.create({
     backgroundColor: Ron1nColors.surface,
   },
   activeTabButton: {
-    borderColor: `${Ron1nColors.green}66`,
+    borderColor: 'rgba(255,255,255,0.08)',
     backgroundColor: `${Ron1nColors.green}15`,
   },
   tabText: {
@@ -691,7 +691,7 @@ const styles = StyleSheet.create({
     borderRadius: 16,
     paddingVertical: 14,
     borderWidth: StyleSheet.hairlineWidth,
-    borderColor: `${Ron1nColors.neonPurple}44`,
+    borderColor: 'rgba(255,255,255,0.08)',
     backgroundColor: `${Ron1nColors.neonPurple}12`,
     alignItems: 'center',
   },
@@ -708,7 +708,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 10,
     paddingVertical: 6,
     borderWidth: StyleSheet.hairlineWidth,
-    borderColor: `${Ron1nColors.green}55`,
+    borderColor: 'rgba(255,255,255,0.08)',
     backgroundColor: `${Ron1nColors.green}14`,
   },
   unarchiveText: {
@@ -788,7 +788,7 @@ const styles = StyleSheet.create({
     paddingVertical: 6,
   },
   okBadge: {
-    borderColor: `${Ron1nColors.green}66`,
+    borderColor: 'rgba(255,255,255,0.08)',
     backgroundColor: `${Ron1nColors.green}12`,
   },
   failedBadge: {
@@ -833,7 +833,7 @@ const styles = StyleSheet.create({
   txRow: {
     borderRadius: 12,
     borderWidth: StyleSheet.hairlineWidth,
-    borderColor: `${Ron1nColors.gold}33`,
+    borderColor: 'rgba(255,255,255,0.08)',
     backgroundColor: Ron1nColors.black,
     padding: 10,
   },

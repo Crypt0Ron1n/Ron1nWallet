@@ -172,7 +172,7 @@ const styles = StyleSheet.create({
   },
   revealButton: {
     backgroundColor: `${Ron1nColors.gold}15`,
-    borderColor: `${Ron1nColors.gold}66`,
+    borderColor: 'rgba(255,255,255,0.08)',
     borderWidth: StyleSheet.hairlineWidth,
     borderRadius: 16,
     paddingVertical: 16,

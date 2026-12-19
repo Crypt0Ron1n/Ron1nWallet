@@ -1,19 +1,21 @@
 import React from 'react';
 import { StyleSheet, View } from 'react-native';
-import { Ron1nColors, Ron1nGlass, Ron1nRadii, Ron1nSpacing, ron1nGlow } from '../theme/ron1nTheme';
+import { Ron1nColors, Ron1nRadii, Ron1nSpacing, ron1nLift } from '../theme/ron1nTheme';
 
-export type Ron1nCardVariant = 'glass' | 'elevated';
+export type Ron1nCardVariant = 'flat' | 'glass' | 'elevated';
 export type Ron1nCardGlow = 'purple' | 'green' | 'cyan' | 'amber' | 'danger' | 'none';
 
 type Props = {
   children: React.ReactNode;
-  /** 'glass' (default) is the restrained everyday surface. 'elevated' is a
-   * slightly brighter surface for a card that should read as more
-   * important on its screen (e.g. a hero balance), still never a glow. */
+  /** 'flat' (default) is almost invisible as a "box" - a faint fill, no
+   * border, no shadow. It groups content without drawing a frame around
+   * it. 'glass' adds a hairline edge for the rare case a boundary needs to
+   * register at all. 'elevated' is reserved for the one truly important
+   * surface on a screen (a hero balance, a confirmation sheet) and is the
+   * only variant that lifts with a soft shadow. */
   variant?: Ron1nCardVariant;
-  /** Edge illumination - omit for the default, non-glowing card. Reserve
-   * for the handful of elements the brand brief actually calls out
-   * (verified security state, selected/primary surface), never every card. */
+  /** Edge illumination - omit for the default. Reserve for the single
+   * primary action or verified state per screen, never routine content. */
   glow?: Ron1nCardGlow;
 };
 
@@ -25,23 +27,17 @@ const GLOW_COLOR: Record<Exclude<Ron1nCardGlow, 'none'>, string> = {
   danger: Ron1nColors.danger,
 };
 
-export default function Ron1nCard({ children, variant = 'glass', glow = 'none' }: Props) {
-  const glowStyle = glow !== 'none' ? ron1nGlow(GLOW_COLOR[glow], 'sm') : null;
-
+export default function Ron1nCard({ children, variant = 'flat', glow = 'none' }: Props) {
   return (
     <View
       style={[
         styles.card,
-        variant === 'elevated' ? styles.elevated : styles.glass,
-        glowStyle,
-        // Thinner than the default 1px border - a saturated edge color reads
-        // as "colored line" more than "surface outline" at full weight, so
-        // glow borders stay a hairline while the shadow still carries the
-        // illumination.
-        glowStyle
+        variant === 'flat' ? styles.flat : variant === 'elevated' ? styles.elevated : styles.glass,
+        variant === 'elevated' ? ron1nLift('sm') : null,
+        glow !== 'none'
           ? {
               borderWidth: StyleSheet.hairlineWidth,
-              borderColor: `${GLOW_COLOR[glow as Exclude<Ron1nCardGlow, 'none'>]}55`,
+              borderColor: `${GLOW_COLOR[glow]}40`,
             }
           : null,
       ]}
@@ -53,18 +49,20 @@ export default function Ron1nCard({ children, variant = 'glass', glow = 'none' }
 
 const styles = StyleSheet.create({
   card: {
-    borderWidth: StyleSheet.hairlineWidth,
     padding: Ron1nSpacing.lg,
     marginBottom: Ron1nSpacing.md,
+    borderRadius: Ron1nRadii.card,
+  },
+  flat: {
+    backgroundColor: 'rgba(255,255,255,0.025)',
   },
   glass: {
-    borderRadius: Ron1nRadii.card,
     backgroundColor: Ron1nColors.sapphireSurface,
-    borderColor: Ron1nGlass.borderSky,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: 'rgba(255,255,255,0.06)',
   },
   elevated: {
     borderRadius: Ron1nRadii.cardLarge,
     backgroundColor: Ron1nColors.sapphireSurfaceLight,
-    borderColor: Ron1nGlass.borderSkyStrong,
   },
 });

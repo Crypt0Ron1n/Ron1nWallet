@@ -183,7 +183,7 @@ const styles = StyleSheet.create({
     borderTopRightRadius: Ron1nRadii.modal,
     padding: 24,
     borderWidth: StyleSheet.hairlineWidth,
-    borderColor: `${Ron1nColors.green}66`,
+    borderColor: 'rgba(255,255,255,0.08)',
   },
   title: {
     color: Ron1nColors.gold,
@@ -233,7 +233,7 @@ const styles = StyleSheet.create({
   feeNotice: {
     marginBottom: 12,
     borderWidth: StyleSheet.hairlineWidth,
-    borderColor: `${Ron1nColors.gold}66`,
+    borderColor: 'rgba(255,255,255,0.08)',
     backgroundColor: `${Ron1nColors.gold}12`,
     borderRadius: 14,
     padding: 12,
@@ -247,7 +247,7 @@ const styles = StyleSheet.create({
   rotateNowButton: {
     marginTop: 4,
     backgroundColor: `${Ron1nColors.gold}22`,
-    borderColor: `${Ron1nColors.gold}66`,
+    borderColor: 'rgba(255,255,255,0.08)',
     borderWidth: StyleSheet.hairlineWidth,
     borderRadius: 16,
     paddingVertical: 14,

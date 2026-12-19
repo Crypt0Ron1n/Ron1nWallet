@@ -1,9 +1,9 @@
 import React from 'react';
-import { Image, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
-import { LinearGradient } from 'expo-linear-gradient';
+import { Image, StyleSheet, Text, View } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 
 import Ron1nPressable from './Ron1nPressable';
-import { Ron1nColors, Ron1nMonospace, Ron1nRadii } from '../theme/ron1nTheme';
+import { Ron1nColors, Ron1nMonospace, Ron1nTypography } from '../theme/ron1nTheme';
 import { getAssetVisual } from '../config/assetVisuals';
 
 type Props = {
@@ -20,15 +20,21 @@ type Props = {
   needsRotation?: boolean;
 };
 
+/**
+ * One quiet row per asset - no per-row colored border, no gradient wash,
+ * no pair of bordered "RECEIVE"/"ROTATE" badges competing for attention on
+ * every row. Tapping the row opens receive (unchanged); rotation becomes a
+ * small icon-only affordance that only appears at all when it's actually
+ * relevant, via a single amber dot on the icon rather than a permanent
+ * labeled button on every asset regardless of state.
+ */
 export default function Ron1nAssetCard({
   symbol,
   name,
   address,
   accent,
   balance,
-  balanceStatus,
   transactionCount,
-  securityLabel,
   onPress,
   onRotatePress,
   needsRotation,
@@ -36,238 +42,123 @@ export default function Ron1nAssetCard({
   const visual = getAssetVisual(symbol);
   const cardAccent = accent ?? visual.accent;
   const shortAddress =
-    address.length > 18 ? `${address.slice(0, 10)}...${address.slice(-6)}` : address;
-  const balanceText = balance !== undefined ? `${balance} ${symbol}` : 'Not synced yet';
-
-  const statusLabel: Record<string, string> = {
-    ACTIVE: 'Funded',
-    EMPTY: 'No balance',
-    UNFUNDED: 'Not activated',
-    ERROR: 'Sync issue',
-  };
-  const statusText = balanceStatus ? statusLabel[balanceStatus] ?? balanceStatus : 'Not synced';
-
-  const historyText =
+    address.length > 18 ? `${address.slice(0, 8)}…${address.slice(-6)}` : address;
+  const balanceText = balance !== undefined ? balance : '—';
+  const metaText =
     transactionCount !== undefined
       ? `${transactionCount} transaction${transactionCount === 1 ? '' : 's'}`
-      : 'History not synced';
+      : shortAddress;
 
   return (
     <Ron1nPressable
-      style={[
-        styles.card,
-        {
-          borderColor: needsRotation ? Ron1nColors.gold : `${cardAccent}55`,
-        },
-      ]}
+      style={styles.row}
       onPress={onPress}
       accessibilityRole="button"
       accessibilityLabel={`${name}, ${symbol}`}
       accessibilityHint={`Open ${symbol} receive address`}
-      accessibilityState={{ disabled: false }}
     >
-      <LinearGradient
-        pointerEvents="none"
-        colors={[`${cardAccent}14`, `${cardAccent}00`]}
-        start={{ x: 0, y: 0 }}
-        end={{ x: 1, y: 1 }}
-        style={StyleSheet.absoluteFill}
-      />
-
-      <View
-        style={[
-          styles.iconWrap,
-          {
-            backgroundColor: `${cardAccent}18`,
-            borderColor: `${cardAccent}99`,
-          },
-        ]}
-        accessible
-        accessibilityLabel={`${symbol} cryptocurrency logo`}
-      >
+      <View style={[styles.iconWrap, { backgroundColor: `${cardAccent}1A` }]}>
         <Image source={visual.logo} style={styles.logo} />
+        {needsRotation ? <View style={styles.rotationDot} /> : null}
       </View>
 
       <View style={styles.mid}>
-        <View style={styles.titleRow}>
-          <Text style={styles.name}>{name}</Text>
-          <Text style={[styles.symbolInline, { color: cardAccent }]}>{symbol}</Text>
-        </View>
-
-        <Text style={styles.address} numberOfLines={1}>
-          {shortAddress}
-        </Text>
-
-        <View style={styles.metaRow}>
-          <Text style={styles.balance}>{balanceText}</Text>
-          <Text style={styles.metaDot}>•</Text>
-          <Text style={styles.metaText}>{historyText}</Text>
-        </View>
-
-        {securityLabel ? (
-          <Text style={styles.securityLabel}>{securityLabel}</Text>
-        ) : null}
-
-        {needsRotation ? (
-          <Text style={styles.rotationNotice}>
-            Funds received — rotate recommended (network fee applies)
-          </Text>
-        ) : null}
+        <Text style={styles.name} numberOfLines={1}>{name}</Text>
+        <Text style={styles.meta} numberOfLines={1}>{metaText}</Text>
       </View>
 
       <View style={styles.right}>
-        <Text style={[styles.status, { color: cardAccent }]}>{statusText}</Text>
-        <View style={[styles.receiveBadge, { borderColor: cardAccent }]}>
-          <Text style={[styles.action, { color: cardAccent }]}>RECEIVE</Text>
-        </View>
-
-        {onRotatePress ? (
-          <TouchableOpacity
-            onPress={onRotatePress}
-            style={[
-              styles.rotateBadge,
-              { borderColor: needsRotation ? Ron1nColors.gold : Ron1nColors.disabled },
-            ]}
-            accessibilityRole="button"
-            accessibilityLabel={`Rotate ${symbol} address`}
-          >
-            <Text
-              style={[
-                styles.action,
-                { color: needsRotation ? Ron1nColors.gold : Ron1nColors.muted },
-              ]}
-            >
-              ROTATE
-            </Text>
-          </TouchableOpacity>
-        ) : null}
+        <Text style={styles.balance} numberOfLines={1}>{balanceText}</Text>
+        <Text style={styles.symbol}>{symbol}</Text>
       </View>
+
+      {onRotatePress && needsRotation ? (
+        <Ron1nPressable
+          style={styles.rotateButton}
+          onPress={onRotatePress}
+          accessibilityRole="button"
+          accessibilityLabel={`Rotate ${symbol} address`}
+          accessibilityHint="Funds received - rotation recommended, network fee applies"
+        >
+          <Ionicons name="sync-outline" size={15} color={Ron1nColors.amber} />
+        </Ron1nPressable>
+      ) : null}
     </Ron1nPressable>
   );
 }
 
 const styles = StyleSheet.create({
-  card: {
-    minHeight: 112,
-    borderRadius: Ron1nRadii.card,
-    padding: 14,
-    marginBottom: 12,
-    borderWidth: StyleSheet.hairlineWidth,
-    backgroundColor: Ron1nColors.sapphireSurfaceLight,
+  row: {
+    minHeight: 72,
+    paddingVertical: 12,
     flexDirection: 'row',
     alignItems: 'center',
-    overflow: 'hidden',
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: 'rgba(255,255,255,0.06)',
   },
   iconWrap: {
-    width: 44,
-    height: 44,
-    borderRadius: 18,
-    borderWidth: StyleSheet.hairlineWidth,
+    width: 42,
+    height: 42,
+    borderRadius: 21,
     alignItems: 'center',
     justifyContent: 'center',
-    overflow: 'hidden',
   },
   logo: {
-    width: 30,
-    height: 30,
+    width: 24,
+    height: 24,
     resizeMode: 'contain',
+  },
+  rotationDot: {
+    position: 'absolute',
+    top: -1,
+    right: -1,
+    width: 11,
+    height: 11,
+    borderRadius: 6,
+    backgroundColor: Ron1nColors.amber,
+    borderWidth: 2,
+    borderColor: Ron1nColors.abyss,
   },
   mid: {
     flex: 1,
-    marginLeft: 13,
     minWidth: 0,
-  },
-  titleRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    flexWrap: 'wrap',
+    marginLeft: 13,
   },
   name: {
     color: Ron1nColors.white,
-    fontSize: 15,
-    lineHeight: 19,
-    fontWeight: '700',
-    flexShrink: 1,
+    ...Ron1nTypography.body,
+    fontWeight: '600',
   },
-  symbolInline: {
-    fontSize: 12,
-    fontWeight: '900',
-  },
-  address: {
-    color: Ron1nColors.gray,
-    fontSize: 11,
-    marginTop: 4,
-    fontFamily: Ron1nMonospace.fontFamily,
-  },
-  metaRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginTop: 7,
-    gap: 6,
-    flexWrap: 'wrap',
-  },
-  balance: {
-    color: Ron1nColors.white,
-    fontSize: 13,
-    fontWeight: '700',
-    fontVariant: ['tabular-nums'],
-  },
-  metaText: {
-    color: Ron1nColors.gray,
-    fontSize: 10,
-  },
-  metaDot: {
+  meta: {
     color: Ron1nColors.muted,
-    fontSize: 10,
-  },
-  securityLabel: {
-    color: Ron1nColors.green,
+    ...Ron1nTypography.caption,
+    marginTop: 2,
+    fontFamily: Ron1nMonospace.fontFamily,
     fontSize: 11,
-    lineHeight: 16,
-    fontWeight: '700',
-    marginTop: 6,
-  },
-  rotationNotice: {
-    color: Ron1nColors.gold,
-    fontSize: 11,
-    lineHeight: 16,
-    fontWeight: '700',
-    marginTop: 6,
   },
   right: {
     alignItems: 'flex-end',
     marginLeft: 8,
   },
-  status: {
-    fontSize: 10,
-    fontWeight: '900',
+  balance: {
+    color: Ron1nColors.white,
+    fontSize: 15,
+    fontWeight: '600',
+    fontVariant: ['tabular-nums'],
   },
-  receiveBadge: {
-    minWidth: 68,
-    minHeight: 40,
-    paddingHorizontal: 8,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderRadius: 10,
+  symbol: {
+    color: Ron1nColors.muted,
+    fontSize: 11,
+    marginTop: 2,
+    fontWeight: '600',
+  },
+  rotateButton: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
     alignItems: 'center',
     justifyContent: 'center',
-    marginTop: 8,
-    backgroundColor: Ron1nColors.black,
-  },
-  rotateBadge: {
-    minWidth: 68,
-    minHeight: 40,
-    paddingHorizontal: 8,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderRadius: 10,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginTop: 8,
-    backgroundColor: Ron1nColors.black,
-  },
-  action: {
-    fontSize: 10,
-    fontWeight: '900',
-    letterSpacing: 0.8,
+    marginLeft: 8,
+    backgroundColor: `${Ron1nColors.amber}18`,
   },
 });

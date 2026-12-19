@@ -45,7 +45,7 @@ const VARIANT_STYLE: Record<
   },
   outline: {
     background: 'transparent',
-    border: 'rgba(255,255,255,0.22)',
+    border: 'rgba(255,255,255,0.14)',
     text: Ron1nColors.white,
   },
   danger: {

@@ -330,7 +330,7 @@ export default function SwapScreen() {
     <Ron1nScreen>
       <SafeAreaView style={styles.safe}>
         <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.content}>
-          <Ron1nScreenHeader title="SWAP" subtitle="UNISWAP V3 · ETHEREUM MAINNET" accent="purple" />
+          <Ron1nScreenHeader title="Swap" subtitle="Uniswap V3 · Ethereum mainnet" accent="purple" />
 
           <Ron1nCard>
             <Text style={styles.label}>YOU PAY</Text>
@@ -484,7 +484,7 @@ const styles = StyleSheet.create({
   },
   pillActive: {
     backgroundColor: `${Ron1nColors.neonPurple}29`,
-    borderColor: `${Ron1nColors.neonPurple}99`,
+    borderColor: 'rgba(255,255,255,0.08)',
   },
   pillText: { color: Ron1nColors.gray, fontSize: 11, fontWeight: '800' },
   pillTextActive: { color: Ron1nColors.white },

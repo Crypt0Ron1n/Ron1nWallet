@@ -23,7 +23,10 @@ const ACCENT_COLORS: Record<Accent, string> = {
 /**
  * Shared header used at the top of every screen so title/subtitle scale,
  * spacing, and logo size stay identical app-wide instead of each screen
- * rolling its own hero block.
+ * rolling its own hero block. The title is always neutral white now - a
+ * different accent color per screen was reading as visual inconsistency
+ * rather than brand expression, so `accent` now only tints a small
+ * indicator dot next to the subtitle, not the headline itself.
  */
 export default function Ron1nScreenHeader({
   title,
@@ -38,8 +41,13 @@ export default function Ron1nScreenHeader({
       <Image source={require('../../assets/rs-gold.png')} style={styles.logo} accessible={false} />
 
       <View style={styles.textBlock}>
-        <Text accessibilityRole="header" style={[styles.title, { color: accentColor }]}>{title}</Text>
-        {subtitle ? <Text style={styles.subtitle}>{subtitle}</Text> : null}
+        <Text accessibilityRole="header" style={styles.title}>{title}</Text>
+        {subtitle ? (
+          <View style={styles.subtitleRow}>
+            <View style={[styles.accentDot, { backgroundColor: accentColor }]} />
+            <Text style={styles.subtitle}>{subtitle}</Text>
+          </View>
+        ) : null}
       </View>
 
       {rightActions ? <View style={styles.actions}>{rightActions}</View> : null}
@@ -51,13 +59,13 @@ const styles = StyleSheet.create({
   row: {
     flexDirection: 'row',
     alignItems: 'center',
-    marginBottom: Ron1nSpacing.lg,
+    marginBottom: Ron1nSpacing.xl,
     gap: Ron1nSpacing.md,
   },
   logo: {
-    width: 44,
-    height: 44,
-    borderRadius: 14,
+    width: 38,
+    height: 38,
+    borderRadius: 12,
     resizeMode: 'contain',
   },
   textBlock: {
@@ -66,11 +74,22 @@ const styles = StyleSheet.create({
   },
   title: {
     ...Ron1nTypography.screenTitle,
+    color: Ron1nColors.white,
+  },
+  subtitleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    marginTop: 3,
+  },
+  accentDot: {
+    width: 5,
+    height: 5,
+    borderRadius: 3,
   },
   subtitle: {
-    color: Ron1nColors.gray,
+    color: Ron1nColors.muted,
     ...Ron1nTypography.caption,
-    marginTop: 2,
   },
   actions: {
     flexDirection: 'row',

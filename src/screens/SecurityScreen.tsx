@@ -265,8 +265,8 @@ export default function SecurityScreen() {
   return (
     <Ron1nScreen>
         <Ron1nScreenHeader
-          title="SECURITY LAYER"
-          subtitle="EXPOSURE + ADDRESS HYGIENE"
+          title="Security"
+          subtitle="Exposure and address hygiene"
           accent="gold"
         />
 
@@ -731,7 +731,7 @@ const styles = StyleSheet.create({
     flex: 1,
     borderRadius: 14,
     borderWidth: StyleSheet.hairlineWidth,
-    borderColor: `${Ron1nColors.green}33`,
+    borderColor: 'rgba(255,255,255,0.08)',
     backgroundColor: `${Ron1nColors.green}10`,
     padding: 12,
     alignItems: 'center',
@@ -775,7 +775,7 @@ const styles = StyleSheet.create({
     fontSize: 10,
     fontWeight: '900',
     borderWidth: StyleSheet.hairlineWidth,
-    borderColor: `${Ron1nColors.green}44`,
+    borderColor: 'rgba(255,255,255,0.08)',
     backgroundColor: `${Ron1nColors.green}10`,
     borderRadius: 999,
     paddingHorizontal: 10,
@@ -798,7 +798,7 @@ const styles = StyleSheet.create({
     marginTop: 16,
     borderRadius: 999,
     borderWidth: StyleSheet.hairlineWidth,
-    borderColor: `${Ron1nColors.gold}88`,
+    borderColor: 'rgba(255,255,255,0.08)',
     backgroundColor: `${Ron1nColors.gold}18`,
     paddingVertical: 12,
     alignItems: 'center',
@@ -844,7 +844,7 @@ const styles = StyleSheet.create({
   rotationPrepCard: {
     borderRadius: 16,
     borderWidth: StyleSheet.hairlineWidth,
-    borderColor: `${Ron1nColors.gold}33`,
+    borderColor: 'rgba(255,255,255,0.08)',
     backgroundColor: Ron1nColors.black,
     padding: 14,
   },
@@ -906,7 +906,7 @@ const styles = StyleSheet.create({
     flex: 1,
     borderRadius: 999,
     borderWidth: StyleSheet.hairlineWidth,
-    borderColor: `${Ron1nColors.green}66`,
+    borderColor: 'rgba(255,255,255,0.08)',
     backgroundColor: `${Ron1nColors.green}10`,
     paddingVertical: 10,
     alignItems: 'center',

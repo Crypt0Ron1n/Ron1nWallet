@@ -352,7 +352,7 @@ const styles = StyleSheet.create({
     width: '47%',
     borderRadius: 14,
     borderWidth: StyleSheet.hairlineWidth,
-    borderColor: `${Ron1nColors.gold}44`,
+    borderColor: 'rgba(255,255,255,0.08)',
     backgroundColor: Ron1nColors.black,
     paddingHorizontal: 12,
     paddingVertical: 10,
@@ -397,7 +397,7 @@ const styles = StyleSheet.create({
     paddingVertical: 16,
     backgroundColor: `${Ron1nColors.green}22`,
     borderWidth: StyleSheet.hairlineWidth,
-    borderColor: `${Ron1nColors.green}88`,
+    borderColor: 'rgba(255,255,255,0.08)',
     alignItems: 'center',
   },
   primaryText: {

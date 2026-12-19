@@ -45,7 +45,7 @@ export default function AssetsScreen() {
   return (
     <Ron1nScreen>
           <Ron1nScreenHeader
-            title="ASSET LAYER"
+            title="Asset Layer"
             subtitle="Your assets remain yours — Ron1n adds security visibility"
             accent="gold"
           />

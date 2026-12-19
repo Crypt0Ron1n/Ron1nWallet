@@ -50,9 +50,7 @@ export default function Ron1nTabIndicator({
 const styles = StyleSheet.create({
   indicator: {
     position: 'absolute',
-    borderRadius: 13,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: `${Ron1nColors.neonPurple}88`,
-    backgroundColor: `${Ron1nColors.neonPurple}23`,
+    borderRadius: 16,
+    backgroundColor: 'rgba(255,255,255,0.07)',
   },
 });

@@ -500,8 +500,8 @@ export default function SettingsScreen() {
     return (
       <Ron1nScreen key="recovery">
           <Ron1nScreenHeader
-            title="RECOVERY BACKUP"
-            subtitle="BIOMETRIC PROTECTED"
+            title="Recovery Backup"
+            subtitle="Biometric protected"
             accent="gold"
           />
 
@@ -562,8 +562,8 @@ export default function SettingsScreen() {
   const renderSettingsScreen = () => (
     <Ron1nScreen key="settings">
         <Ron1nScreenHeader
-          title="SETTINGS"
-          subtitle="VAULT CONTROL CENTER"
+          title="Settings"
+          subtitle="Vault control center"
           accent="gold"
         />
 
@@ -793,7 +793,7 @@ const styles = StyleSheet.create({
     alignSelf: 'flex-start',
     borderRadius: 999,
     borderWidth: StyleSheet.hairlineWidth,
-    borderColor: `${Ron1nColors.green}66`,
+    borderColor: 'rgba(255,255,255,0.08)',
     backgroundColor: `${Ron1nColors.green}12`,
     paddingHorizontal: 12,
     paddingVertical: 8,
@@ -810,7 +810,7 @@ const styles = StyleSheet.create({
     borderRadius: 16,
     paddingVertical: 14,
     borderWidth: StyleSheet.hairlineWidth,
-    borderColor: `${Ron1nColors.gold}66`,
+    borderColor: 'rgba(255,255,255,0.08)',
     backgroundColor: `${Ron1nColors.gold}12`,
     alignItems: 'center',
   },
@@ -826,7 +826,7 @@ const styles = StyleSheet.create({
     paddingVertical: 16,
     backgroundColor: `${Ron1nColors.green}22`,
     borderWidth: StyleSheet.hairlineWidth,
-    borderColor: `${Ron1nColors.green}88`,
+    borderColor: 'rgba(255,255,255,0.08)',
     alignItems: 'center',
   },
   primaryText: {
@@ -854,8 +854,8 @@ const styles = StyleSheet.create({
     borderRadius: 14,
     paddingVertical: 13,
     borderWidth: StyleSheet.hairlineWidth,
-    borderColor: `${Ron1nColors.green}44`,
-    backgroundColor: `${Ron1nColors.green}0D`,
+    borderColor: 'rgba(255,255,255,0.08)',
+    backgroundColor: 'rgba(255,255,255,0.035)',
     alignItems: 'center',
   },
   utilityText: {
@@ -869,7 +869,7 @@ const styles = StyleSheet.create({
     borderRadius: 14,
     paddingVertical: 13,
     borderWidth: StyleSheet.hairlineWidth,
-    borderColor: `${Ron1nColors.gold}66`,
+    borderColor: 'rgba(255,255,255,0.08)',
     backgroundColor: `${Ron1nColors.gold}12`,
     alignItems: 'center',
   },
@@ -912,7 +912,7 @@ const styles = StyleSheet.create({
     width: '47%',
     borderRadius: 14,
     borderWidth: StyleSheet.hairlineWidth,
-    borderColor: `${Ron1nColors.gold}44`,
+    borderColor: 'rgba(255,255,255,0.08)',
     backgroundColor: Ron1nColors.black,
     paddingHorizontal: 12,
     paddingVertical: 10,
@@ -965,7 +965,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
   },
   startupOptionSelected: {
-    borderColor: `${Ron1nColors.purple}99`,
+    borderColor: 'rgba(255,255,255,0.08)',
     backgroundColor: `${Ron1nColors.purple}24`,
   },
   radioOuter: {
@@ -978,7 +978,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   radioOuterSelected: {
-    borderColor: `${Ron1nColors.neonPurple}99`,
+    borderColor: 'rgba(255,255,255,0.08)',
   },
   radioInner: {
     width: 9,
