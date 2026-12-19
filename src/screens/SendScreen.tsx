@@ -39,6 +39,8 @@ import type { SignedPayload } from '../services/crypto/types';
 import { Ron1nColors, Ron1nGlass, Ron1nMonospace, Ron1nRadii, type Ron1nStatusTone } from '../theme/ron1nTheme';
 import { ProtectBeforeSendService } from '../services/security/ProtectBeforeSendService';
 import { IdentityRegistryService } from '../services/identity/IdentityRegistryService';
+import { TransactionLifecycleService } from '../services/transactions/TransactionLifecycleService';
+import { RecipientSimilarityService } from '../services/privacy/RecipientSimilarityService';
 
 function policyDecisionTone(decision: SecurityPolicyResult['decision']): Ron1nStatusTone {
   if (decision === 'ALLOW') return 'success';
@@ -68,6 +70,7 @@ export default function SendScreen() {
   const [providerStatus, setProviderStatus] = useState<ChainProviderStatus | null>(null);
   const [feeQuote, setFeeQuote] = useState<FeeQuote | null>(null);
   const [policyResult, setPolicyResult] = useState<SecurityPolicyResult | null>(null);
+  const [recipientPoisoningWarning, setRecipientPoisoningWarning] = useState(false);
   const [transactionIntent, setTransactionIntent] = useState<TransactionIntent | null>(null);
   const [transactionDigest, setTransactionDigest] = useState<string | null>(null);
   const [transactionConstruction, setTransactionConstruction] = useState<Awaited<
@@ -184,9 +187,31 @@ export default function SendScreen() {
       return;
     }
 
+    setRecipientPoisoningWarning(false);
+
     try {
       const normalizedAmount = normalizeAssetAmount(amountAsset);
       const currentAddress = await resolveCurrentAddress();
+
+      // Address poisoning check: attackers send dust from a look-alike
+      // address (same leading/trailing characters) hoping it gets copied
+      // from transaction history instead of the real recipient. Compare
+      // against every address this wallet has actually sent this asset to
+      // before - advisory only, never blocks or substitutes the recipient.
+      try {
+        const priorLifecycle = await TransactionLifecycleService.listAll();
+        const priorRecipients = priorLifecycle
+          .filter((record) => record.asset.toUpperCase() === asset.symbol.toUpperCase())
+          .map((record) => record.to);
+        const isEvmAddress = asset.family === 'EVM' || asset.family === 'TOKEN';
+
+        setRecipientPoisoningWarning(
+          RecipientSimilarityService.suspicious(recipient, priorRecipients, isEvmAddress)
+        );
+      } catch {
+        // Advisory check only - never blocks review on failure.
+        setRecipientPoisoningWarning(false);
+      }
 
       const gate = await TransactionSecurityGateService.evaluate({
         accountId: 'primary',
@@ -816,6 +841,20 @@ export default function SendScreen() {
                   <Text style={styles.reviewAddress} selectable>
                     To: {recipient}
                   </Text>
+
+                  {recipientPoisoningWarning && (
+                    <View style={styles.poisoningBox}>
+                      <View style={styles.policyHeader}>
+                        <Text style={styles.poisoningTitle}>VERIFY THIS ADDRESS</Text>
+                        <Ron1nStatusBadge tone="danger" label="LOOK-ALIKE" />
+                      </View>
+                      <Text style={styles.poisoningText}>
+                        This address closely resembles one you&apos;ve sent {asset.symbol} to
+                        before, but is not identical. This is a common scam technique
+                        (address poisoning) - double-check every character before continuing.
+                      </Text>
+                    </View>
+                  )}
                 </>
               )}
 
@@ -1148,6 +1187,24 @@ const styles = StyleSheet.create({
     borderRadius: 14,
     padding: 12,
     backgroundColor: `${Ron1nColors.gold}0D`,
+  },
+  poisoningBox: {
+    marginTop: 10,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: `${Ron1nColors.danger}66`,
+    borderRadius: 14,
+    padding: 12,
+    backgroundColor: `${Ron1nColors.danger}12`,
+  },
+  poisoningTitle: {
+    color: Ron1nColors.danger,
+    fontSize: 10,
+    fontWeight: '900',
+  },
+  poisoningText: {
+    color: Ron1nColors.danger,
+    fontSize: 10,
+    lineHeight: 16,
   },
   cancelButtonWrap: {
     marginTop: 10,
