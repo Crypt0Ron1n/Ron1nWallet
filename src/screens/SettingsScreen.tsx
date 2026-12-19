@@ -19,6 +19,7 @@ import { ChainActivityCacheService } from '../services/transactions/ChainActivit
 import { AddressRotationPrepService } from '../services/security/AddressRotationPrepService';
 import { PrivacyModeService } from '../services/PrivacyModeService';
 import { ScreenProtectionService } from '../services/ScreenProtectionService';
+import { VaultSessionLockService } from '../services/security/VaultSessionLockService';
 import { SecurityPolicyService } from '../services/SecurityPolicyService';
 import { CryptoCore } from '../services/crypto/CryptoCore';
 import { VaultService } from '../services/VaultService';
@@ -40,6 +41,7 @@ export default function SettingsScreen() {
   const [mode, setMode] = useState<SettingsMode>('settings');
   const [privacyMode, setPrivacyMode] = useState(true);
   const [screenProtection, setScreenProtection] = useState(true);
+  const [vaultSessionLock, setVaultSessionLock] = useState(false);
   const [hasVault, setHasVault] = useState(false);
   const [recoveryPhrase, setRecoveryPhrase] = useState('');
   const [phraseVisible, setPhraseVisible] = useState(false);
@@ -68,6 +70,7 @@ export default function SettingsScreen() {
       const [
         enabled,
         captureProtection,
+        sessionLock,
         vaultExists,
         chainCache,
         rotationRecords,
@@ -76,6 +79,7 @@ export default function SettingsScreen() {
       ] = await Promise.all([
         PrivacyModeService.isEnabled(),
         ScreenProtectionService.isEnabled(),
+        VaultSessionLockService.isEnabled(),
         VaultService.hasVault(),
         ChainActivityCacheService.getCache(),
         AddressRotationPrepService.getAll(),
@@ -85,6 +89,7 @@ export default function SettingsScreen() {
 
       setPrivacyMode(enabled);
       setScreenProtection(captureProtection);
+      setVaultSessionLock(sessionLock);
       setHasVault(vaultExists);
       setChainCacheCount(Object.keys(chainCache).length);
       setRotationPrepCount(rotationRecords.length);
@@ -94,6 +99,7 @@ export default function SettingsScreen() {
       console.error('Failed to load settings:', error);
       setPrivacyMode(true);
       setScreenProtection(true);
+      setVaultSessionLock(false);
       setHasVault(false);
       setChainCacheCount(0);
       setRotationPrepCount(0);
@@ -151,6 +157,23 @@ export default function SettingsScreen() {
       await load();
     } catch (error) {
       Alert.alert('Error', 'Unable to update Privacy Mode.');
+    }
+  };
+
+  const toggleVaultSessionLock = async (value: boolean) => {
+    try {
+      await VaultSessionLockService.setEnabled(value);
+      setVaultSessionLock(value);
+
+      await ActivityService.addActivity(
+        'SECURITY',
+        value ? 'Vault Session Lock Enabled' : 'Vault Session Lock Disabled',
+        'User updated vault session lock setting'
+      );
+
+      await load();
+    } catch (error) {
+      Alert.alert('Error', 'Unable to update vault session lock.');
     }
   };
 
@@ -614,6 +637,25 @@ export default function SettingsScreen() {
               onValueChange={toggleScreenProtection}
               trackColor={{ false: Ron1nColors.border, true: `${Ron1nColors.green}66` }}
               thumbColor={screenProtection ? Ron1nColors.green : Ron1nColors.muted}
+            />
+          </View>
+        </Ron1nCard>
+
+        <Ron1nCard>
+          <View style={styles.settingRow}>
+            <View style={styles.settingCopy}>
+              <Text style={styles.settingTitle}>Vault Session Lock</Text>
+              <Text style={styles.body}>
+                Require Face ID, fingerprint, or device passcode again when returning
+                to the app after more than 30 seconds in the background.
+              </Text>
+            </View>
+
+            <Switch
+              value={vaultSessionLock}
+              onValueChange={toggleVaultSessionLock}
+              trackColor={{ false: Ron1nColors.border, true: `${Ron1nColors.green}66` }}
+              thumbColor={vaultSessionLock ? Ron1nColors.green : Ron1nColors.muted}
             />
           </View>
         </Ron1nCard>

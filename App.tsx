@@ -1,10 +1,12 @@
-﻿import React, { useEffect, useState } from 'react';
-import { Animated, Image, StyleSheet, Text, View } from 'react-native';
+﻿import React, { useEffect, useRef, useState } from 'react';
+import { Animated, AppState, Image, StyleSheet, Text, View } from 'react-native';
 import { NavigationContainer, DarkTheme } from '@react-navigation/native';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { Ron1nMotion, Ron1nMotionProvider, useRon1nReducedMotion } from './src/hooks/useRon1nMotion';
 import { ScreenProtectionService } from './src/services/ScreenProtectionService';
+import { VaultSessionLockService } from './src/services/security/VaultSessionLockService';
+import VaultLockScreen from './src/components/VaultLockScreen';
 
 import ActivityScreen from './src/screens/ActivityScreen';
 import AssetsScreen from './src/screens/AssetsScreen';
@@ -226,16 +228,22 @@ function AppContent() {
   const [checkingVault, setCheckingVault] = useState(true);
   const [hasVault, setHasVault] = useState(false);
   const [initialRoute, setInitialRoute] = useState('Syndicate');
+  const [vaultLockEnabled, setVaultLockEnabled] = useState(false);
+  const [locked, setLocked] = useState(false);
+  const backgroundedAtRef = useRef<number | null>(null);
 
   const checkVault = async () => {
     try {
-      const [mnemonic, startupDestination] = await Promise.all([
+      const [mnemonic, startupDestination, lockEnabled] = await Promise.all([
         VaultService.getMnemonic(),
         StartupPreferenceService.getStartupDestination(),
+        VaultSessionLockService.isEnabled(),
       ]);
 
       setHasVault(Boolean(mnemonic));
       setInitialRoute(destinationToRoute(startupDestination));
+      setVaultLockEnabled(lockEnabled);
+      setLocked(Boolean(mnemonic) && lockEnabled);
 
       if (mnemonic) {
         // Fire-and-forget: recovers any transaction left in a non-terminal
@@ -263,6 +271,35 @@ function AppContent() {
     checkVault();
   }, []);
 
+  // Opt-in vault session lock (VaultSessionLockService, default OFF): once
+  // enabled, returning from the background after longer than the grace
+  // period re-shows VaultLockScreen in place of the wallet tabs until the
+  // user re-authenticates. Does not touch vault secrets or signing - those
+  // remain separately gated per-transaction regardless of this setting.
+  useEffect(() => {
+    if (!hasVault || !vaultLockEnabled) {
+      return;
+    }
+
+    const subscription = AppState.addEventListener('change', (state) => {
+      if (state === 'background' || state === 'inactive') {
+        backgroundedAtRef.current = Date.now();
+        return;
+      }
+
+      if (state === 'active' && backgroundedAtRef.current !== null) {
+        const elapsed = Date.now() - backgroundedAtRef.current;
+        backgroundedAtRef.current = null;
+
+        if (elapsed >= VaultSessionLockService.BACKGROUND_GRACE_MS) {
+          setLocked(true);
+        }
+      }
+    });
+
+    return () => subscription.remove();
+  }, [hasVault, vaultLockEnabled]);
+
   if (checkingVault) {
     return <StartupLoadingScreen />;
   }
@@ -272,7 +309,11 @@ function AppContent() {
       <Ron1nSeoMetadata />
       <NavigationContainer theme={Ron1nTheme}>
         {hasVault ? (
-          <AppTabs initialRouteName={initialRoute} />
+          locked ? (
+            <VaultLockScreen onUnlock={() => setLocked(false)} />
+          ) : (
+            <AppTabs initialRouteName={initialRoute} />
+          )
         ) : (
           <OnboardingScreen onComplete={() => setHasVault(true)} />
         )}
