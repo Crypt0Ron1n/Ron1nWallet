@@ -1,3 +1,4 @@
+import { useRon1nReducedMotion } from '../hooks/useRon1nMotion';
 import React from 'react';
 import {
   Modal,
@@ -20,8 +21,9 @@ export default function ManualSyncConsentModal({
   onCancel,
   onConfirm,
 }: ManualSyncConsentModalProps) {
+  const reduceMotion = useRon1nReducedMotion();
   return (
-    <Modal visible={visible} transparent animationType="fade">
+    <Modal visible={visible} transparent animationType={reduceMotion ? 'none' : 'fade'} onRequestClose={onCancel}>
       <View style={styles.overlay}>
         <View style={styles.card}>
           <Text style={styles.kicker}>PRIVACY NOTICE</Text>

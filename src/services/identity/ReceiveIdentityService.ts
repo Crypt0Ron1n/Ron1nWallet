@@ -34,7 +34,9 @@ export class ReceiveIdentityService {
       (identity) =>
         identity.purpose === 'INGRESS' &&
         identity.index === index &&
-        identity.address.toLowerCase() === address.address.toLowerCase()
+        (chain === 'EVM'
+          ? identity.address.toLowerCase() === address.address.toLowerCase()
+          : identity.address === address.address)
     );
 
     if (matching) {

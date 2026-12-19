@@ -1,5 +1,5 @@
-import React, { useEffect, useRef } from 'react';
-import { Animated, Image, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import React from 'react';
+import { Image, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 
 import Ron1nPressable from './Ron1nPressable';
@@ -52,33 +52,12 @@ export default function Ron1nAssetCard({
       ? `${transactionCount} transaction${transactionCount === 1 ? '' : 's'}`
       : 'History not synced';
 
-  const pulse = useRef(new Animated.Value(0)).current;
-
-  useEffect(() => {
-    if (!needsRotation) return;
-
-    const loop = Animated.loop(
-      Animated.sequence([
-        Animated.timing(pulse, { toValue: 1, duration: 900, useNativeDriver: false }),
-        Animated.timing(pulse, { toValue: 0, duration: 900, useNativeDriver: false }),
-      ])
-    );
-
-    loop.start();
-
-    return () => loop.stop();
-  }, [needsRotation, pulse]);
-
-  const glowOpacity = pulse.interpolate({ inputRange: [0, 1], outputRange: [0.15, 0.6] });
-  const glowBorderWidth = pulse.interpolate({ inputRange: [0, 1], outputRange: [1.5, 2.5] });
-
   return (
     <Ron1nPressable
       style={[
         styles.card,
         {
-          borderColor: `${cardAccent}99`,
-          shadowColor: cardAccent,
+          borderColor: needsRotation ? Ron1nColors.gold : `${cardAccent}55`,
         },
       ]}
       onPress={onPress}
@@ -89,26 +68,11 @@ export default function Ron1nAssetCard({
     >
       <LinearGradient
         pointerEvents="none"
-        colors={[`${cardAccent}22`, `${cardAccent}00`]}
+        colors={[`${cardAccent}14`, `${cardAccent}00`]}
         start={{ x: 0, y: 0 }}
         end={{ x: 1, y: 1 }}
         style={StyleSheet.absoluteFill}
       />
-
-      {needsRotation ? (
-        <Animated.View
-          pointerEvents="none"
-          style={[
-            StyleSheet.absoluteFill,
-            styles.pulseGlow,
-            {
-              borderColor: Ron1nColors.gold,
-              opacity: glowOpacity,
-              borderWidth: glowBorderWidth,
-            },
-          ]}
-        />
-      ) : null}
 
       <View
         style={[
@@ -193,16 +157,10 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     overflow: 'hidden',
-    shadowOpacity: 0.2,
-    shadowRadius: 10,
-    elevation: 5,
-  },
-  pulseGlow: {
-    borderRadius: Ron1nRadii.card,
   },
   iconWrap: {
-    width: 56,
-    height: 56,
+    width: 44,
+    height: 44,
     borderRadius: 18,
     borderWidth: StyleSheet.hairlineWidth,
     alignItems: 'center',
@@ -210,8 +168,8 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
   },
   logo: {
-    width: 38,
-    height: 38,
+    width: 30,
+    height: 30,
     resizeMode: 'contain',
   },
   mid: {
@@ -222,13 +180,15 @@ const styles = StyleSheet.create({
   titleRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
+    gap: 4,
+    flexWrap: 'wrap',
   },
   name: {
     color: Ron1nColors.white,
     fontSize: 15,
     lineHeight: 19,
-    fontWeight: '900',
+    fontWeight: '700',
+    flexShrink: 1,
   },
   symbolInline: {
     fontSize: 12,
@@ -249,8 +209,9 @@ const styles = StyleSheet.create({
   },
   balance: {
     color: Ron1nColors.white,
-    fontSize: 12,
-    fontWeight: '800',
+    fontSize: 13,
+    fontWeight: '700',
+    fontVariant: ['tabular-nums'],
   },
   metaText: {
     color: Ron1nColors.gray,
@@ -262,14 +223,16 @@ const styles = StyleSheet.create({
   },
   securityLabel: {
     color: Ron1nColors.green,
-    fontSize: 10,
-    fontWeight: '800',
+    fontSize: 11,
+    lineHeight: 16,
+    fontWeight: '700',
     marginTop: 6,
   },
   rotationNotice: {
     color: Ron1nColors.gold,
-    fontSize: 10,
-    fontWeight: '800',
+    fontSize: 11,
+    lineHeight: 16,
+    fontWeight: '700',
     marginTop: 6,
   },
   right: {
@@ -282,7 +245,7 @@ const styles = StyleSheet.create({
   },
   receiveBadge: {
     minWidth: 68,
-    minHeight: 32,
+    minHeight: 40,
     paddingHorizontal: 8,
     borderWidth: StyleSheet.hairlineWidth,
     borderRadius: 10,
@@ -293,7 +256,7 @@ const styles = StyleSheet.create({
   },
   rotateBadge: {
     minWidth: 68,
-    minHeight: 32,
+    minHeight: 40,
     paddingHorizontal: 8,
     borderWidth: StyleSheet.hairlineWidth,
     borderRadius: 10,

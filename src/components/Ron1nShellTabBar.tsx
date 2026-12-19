@@ -1,9 +1,10 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 
-import { Ron1nColors, Ron1nGlass, ron1nGlow } from '../theme/ron1nTheme';
+import { Ron1nColors, Ron1nGlass } from '../theme/ron1nTheme';
+import Ron1nTabIndicator from './Ron1nTabIndicator';
 
 export type ShellRouteName = 'Syndicate' | 'Shogun' | 'Security';
 
@@ -33,9 +34,13 @@ const iconMap: Record<
  * caller wires to a navigation ref.
  */
 export default function Ron1nShellTabBar({ active, onSelect }: Props) {
+  const [layout, setLayout] = useState({ width: 0, height: 0 });
+  const index = active ? SHELL_ROUTES.indexOf(active) : -1;
+
   return (
-    <SafeAreaView edges={['top']} style={styles.safeArea}>
-      <View style={styles.bar}>
+    <SafeAreaView edges={['top', 'left', 'right']} style={styles.safeArea}>
+      <View style={styles.bar} onLayout={(event) => { const { width, height } = event.nativeEvent.layout; setLayout({ width, height }); }}>
+        <Ron1nTabIndicator index={index} itemWidth={Math.max(0, layout.width - 2 * StyleSheet.hairlineWidth) / Math.max(1, SHELL_ROUTES.length)} height={Math.max(0, layout.height - 8 - 2 * StyleSheet.hairlineWidth)} />
         {SHELL_ROUTES.map((route) => {
           const focused = route === active;
           const icons = iconMap[route];
@@ -47,19 +52,15 @@ export default function Ron1nShellTabBar({ active, onSelect }: Props) {
               accessibilityLabel={route.toUpperCase()}
               accessibilityState={{ selected: focused }}
               onPress={() => onSelect(route)}
-              style={[
-                styles.item,
-                focused && styles.itemActive,
-                focused ? ron1nGlow(Ron1nColors.neonPurple, 'sm', { includeElevation: false }) : null,
-              ]}
+              style={[styles.item, focused && layout.width === 0 && styles.initialActive]}
               activeOpacity={0.85}
             >
               <Ionicons
                 name={focused ? icons.active : icons.inactive}
-                size={19}
-                color={focused ? Ron1nColors.neonPurple : Ron1nColors.muted}
+                size={18}
+                color={focused ? Ron1nColors.neonPurple : Ron1nColors.gray}
               />
-              <Text style={[styles.label, { color: focused ? Ron1nColors.white : Ron1nColors.muted }]}>
+              <Text style={[styles.label, { color: focused ? Ron1nColors.white : Ron1nColors.gray }]}>
                 {route.toUpperCase()}
               </Text>
             </TouchableOpacity>
@@ -76,13 +77,13 @@ const styles = StyleSheet.create({
   },
   bar: {
     flexDirection: 'row',
-    height: 54,
+    minHeight: 54,
     marginHorizontal: 14,
-    marginBottom: 10,
+    marginBottom: 2,
     borderRadius: 16,
-    borderWidth: 1,
+    borderWidth: StyleSheet.hairlineWidth,
     borderColor: Ron1nGlass.borderSkyStrong,
-    backgroundColor: Ron1nColors.sapphireSurfaceLight,
+    backgroundColor: Ron1nColors.sapphireModal,
     overflow: 'hidden',
   },
   item: {
@@ -90,14 +91,14 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 7,
+    gap: 4,
+    minHeight: 52,
+    paddingHorizontal: 2,
   },
-  itemActive: {
-    backgroundColor: `${Ron1nColors.neonPurple}29`,
-  },
+  initialActive: { backgroundColor: `${Ron1nColors.neonPurple}23` },
   label: {
     fontSize: 10,
-    fontWeight: '900',
-    letterSpacing: 1,
+    fontWeight: '700',
+    letterSpacing: 0.4,
   },
 });

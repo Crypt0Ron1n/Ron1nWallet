@@ -145,7 +145,6 @@ export default function AssetProtectionScreen() {
 
   return (
     <Ron1nScreen>
-      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.content}>
         <Ron1nScreenHeader
           title="ASSET PROTECTION"
           subtitle="YOUR KEYS. YOUR PRIVACY. YOUR DECISION."
@@ -277,15 +276,11 @@ export default function AssetProtectionScreen() {
             </Ron1nCard>
           </>
         )}
-      </ScrollView>
     </Ron1nScreen>
   );
 }
 
 const styles = StyleSheet.create({
-  content: {
-    paddingBottom: 120,
-  },
   assetRow: {
     gap: 8,
     marginBottom: 14,

@@ -1,11 +1,11 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
 
 import Ron1nCard from '../components/Ron1nCard';
+import Ron1nChartTransition from '../components/Ron1nChartTransition';
 import Ron1nScreen from '../components/Ron1nScreen';
 import Ron1nScreenHeader from '../components/Ron1nScreenHeader';
 import Ron1nStatusBadge from '../components/Ron1nStatusBadge';
@@ -96,6 +96,8 @@ export default function SyndicateScreen() {
   const [privacyMode, setPrivacyMode] = useState(true);
   const [marketRows, setMarketRows] = useState<SyndicateMarketRow[]>([]);
   const [marketLoading, setMarketLoading] = useState(true);
+  const marketRequestInFlight = useRef(false);
+  const dashboardRequestInFlight = useRef(false);
   const [marketRefreshedAt, setMarketRefreshedAt] = useState<string | null>(null);
   const [chartMode, setChartMode] = useState<'LINE' | 'CANDLES'>('LINE');
   // Other timeframes (5m/15m/24h) are temporarily removed from the UI while
@@ -112,6 +114,8 @@ export default function SyndicateScreen() {
   const [privacyLevel, setPrivacyLevel] = useState<PrivacyLevel | null>(null);
 
   const load = useCallback(async () => {
+    if (dashboardRequestInFlight.current) return;
+    dashboardRequestInFlight.current = true;
     try {
       const [vault, privacy, activityLog, chainCache] = await Promise.all([
         VaultService.hasVault(),
@@ -142,10 +146,14 @@ export default function SyndicateScreen() {
       }
     } catch (error) {
       console.error('Failed to load Syndicate dashboard:', error);
+    } finally {
+      dashboardRequestInFlight.current = false;
     }
   }, []);
 
   const loadMarket = useCallback(async () => {
+    if (marketRequestInFlight.current) return;
+    marketRequestInFlight.current = true;
     try {
       setMarketLoading(true);
       // Market prices are public data - deliberately independent of whether
@@ -159,6 +167,7 @@ export default function SyndicateScreen() {
       setMarketRefreshedAt(null);
     } finally {
       setMarketLoading(false);
+      marketRequestInFlight.current = false;
     }
   }, []);
 
@@ -224,7 +233,6 @@ export default function SyndicateScreen() {
 
   return (
     <Ron1nScreen>
-      <SafeAreaView style={styles.safe}>
         <Ron1nScreenHeader
           title="RON1N SYNDICATE"
           subtitle="SELF-CUSTODY • DEFI • SECURITY"
@@ -245,7 +253,7 @@ export default function SyndicateScreen() {
             {exposureLevel ? (
               <Ron1nStatusBadge
                 tone={EXPOSURE_TONE[exposureLevel]}
-                label={exposureLevel === 'FRESH' ? 'PROTECTED' : exposureLevel}
+                label={exposureLevel === 'FRESH' ? 'FRESH ADDRESS' : exposureLevel}
               />
             ) : (
               <Ron1nStatusBadge tone="neutral" label="NO SCAN YET" />
@@ -380,6 +388,7 @@ export default function SyndicateScreen() {
                     <Text style={styles.rowMuted}>LOADING {timeframe.toUpperCase()}…</Text>
                   ) : candlesByTimeframe[timeframe]?.[row.symbol] ? (
                     <View style={styles.sparklineRow}>
+                      <Ron1nChartTransition key={`${chartMode}:${timeframe}`}>
                       {chartMode === 'CANDLES' ? (
                         <Ron1nCandlestick data={candlesByTimeframe[timeframe]![row.symbol]} />
                       ) : (
@@ -388,6 +397,7 @@ export default function SyndicateScreen() {
                           trend={trendFromCandles(candlesByTimeframe[timeframe]![row.symbol])}
                         />
                       )}
+                      </Ron1nChartTransition>
                     </View>
                   ) : (
                     <Text style={styles.rowMuted}>NO CHART DATA</Text>
@@ -429,7 +439,6 @@ export default function SyndicateScreen() {
         <View style={styles.footerButton}>
           <Ron1nButton label="OPEN SHOGUN WALLET" variant="secondary" icon="wallet-outline" onPress={openWallet} />
         </View>
-      </SafeAreaView>
     </Ron1nScreen>
   );
 }
@@ -469,7 +478,6 @@ function QuickAction({
 }
 
 const styles = StyleSheet.create({
-  safe: { flex: 1 },
   welcome: {
     ...Ron1nTypography.bodySecondary,
     color: Ron1nColors.gray,
@@ -502,7 +510,7 @@ const styles = StyleSheet.create({
   actionCard: {
     flexBasis: '31%',
     flexGrow: 1,
-    minHeight: 76,
+    minHeight: 84,
     borderRadius: 18,
     padding: Ron1nSpacing.sm,
     alignItems: 'center',
@@ -516,14 +524,14 @@ const styles = StyleSheet.create({
     opacity: 0.55,
   },
   actionTitle: {
-    fontSize: 8,
-    fontWeight: '900',
-    letterSpacing: 0.6,
+    fontSize: 11,
+    fontWeight: '700',
+    letterSpacing: 0.4,
     textAlign: 'center',
   },
   actionSoon: {
-    fontSize: 6,
-    fontWeight: '800',
+    fontSize: 9,
+    fontWeight: '700',
     letterSpacing: 0.8,
     color: Ron1nColors.disabled,
     marginTop: -2,
@@ -555,8 +563,10 @@ const styles = StyleSheet.create({
     gap: 2,
   },
   chartModeOption: {
-    paddingVertical: 6,
-    paddingHorizontal: 14,
+    minHeight: 40,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 16,
     borderRadius: 999,
   },
   chartModeOptionActive: {
@@ -564,8 +574,8 @@ const styles = StyleSheet.create({
   },
   chartModeOptionText: {
     ...Ron1nTypography.label,
-    fontSize: 9,
-    color: Ron1nColors.muted,
+    fontSize: 11,
+    color: Ron1nColors.gray,
   },
   chartModeOptionTextActive: {
     color: Ron1nColors.cyan,
@@ -594,8 +604,8 @@ const styles = StyleSheet.create({
     color: Ron1nColors.cyan,
   },
   assetRow: {
-    paddingVertical: Ron1nSpacing.sm + 2,
-    borderBottomWidth: 1,
+    paddingVertical: Ron1nSpacing.md,
+    borderBottomWidth: StyleSheet.hairlineWidth,
     borderBottomColor: Ron1nGlass.borderSky,
     gap: Ron1nSpacing.xs,
   },
@@ -621,8 +631,8 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingVertical: Ron1nSpacing.sm + 2,
-    borderBottomWidth: 1,
+    paddingVertical: Ron1nSpacing.md,
+    borderBottomWidth: StyleSheet.hairlineWidth,
     borderBottomColor: Ron1nGlass.borderSky,
   },
   rowLabel: {
@@ -638,8 +648,9 @@ const styles = StyleSheet.create({
   },
   rowValue: {
     color: Ron1nColors.green,
-    fontSize: 12,
-    fontWeight: '900',
+    fontSize: 16,
+    fontWeight: '700',
+    fontVariant: ['tabular-nums'],
   },
   rowMuted: {
     ...Ron1nTypography.caption,

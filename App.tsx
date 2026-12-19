@@ -2,6 +2,8 @@
 import { Animated, Image, StyleSheet, Text, View } from 'react-native';
 import { NavigationContainer, DarkTheme } from '@react-navigation/native';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { Ron1nMotion, Ron1nMotionProvider, useRon1nReducedMotion } from './src/hooks/useRon1nMotion';
 import { ScreenProtectionService } from './src/services/ScreenProtectionService';
 
 import ActivityScreen from './src/screens/ActivityScreen';
@@ -49,25 +51,27 @@ const Ron1nTheme = {
   ...DarkTheme,
   colors: {
     ...DarkTheme.colors,
-    background: Ron1nColors.black,
-    card: Ron1nColors.black2,
+    background: Ron1nColors.abyss,
+    card: Ron1nColors.sapphireModal,
     border: '#222222',
     text: Ron1nColors.white,
     primary: Ron1nColors.green,
   },
 };
 
-const startupSpin = new Animated.Value(0);
-
 function StartupLoadingScreen() {
+  const startupSpin = React.useRef(new Animated.Value(0)).current;
+  const reduceMotion = useRon1nReducedMotion();
   React.useEffect(() => {
     startupSpin.setValue(0);
+    if (reduceMotion) return;
 
     const animation = Animated.loop(
       Animated.timing(startupSpin, {
         toValue: 1,
-        duration: 1300,
+        duration: 1800,
         useNativeDriver: true,
+        isInteraction: false,
       })
     );
 
@@ -77,7 +81,7 @@ function StartupLoadingScreen() {
       animation.stop();
       startupSpin.setValue(0);
     };
-  }, []);
+  }, [reduceMotion, startupSpin]);
 
   const rotate = startupSpin.interpolate({
     inputRange: [0, 1],
@@ -137,17 +141,17 @@ const startupStyles = StyleSheet.create({
     width: 276,
     height: 276,
     borderRadius: 138,
-    borderWidth: 6,
+    borderWidth: 2,
     borderColor: Ron1nColors.neonPurple,
     borderTopColor: Ron1nColors.purpleHighlight,
     borderRightColor: 'transparent',
     borderBottomColor: Ron1nColors.purple,
     borderLeftColor: 'transparent',
     shadowColor: Ron1nColors.neonPurple,
-    shadowOpacity: 0.95,
+    shadowOpacity: 0.28,
     shadowRadius: 14,
     shadowOffset: { width: 0, height: 0 },
-    elevation: 14,
+    elevation: 3,
   },
   title: {
     color: Ron1nColors.gold,
@@ -182,27 +186,43 @@ const startupStyles = StyleSheet.create({
  * same as before.
  */
 function AppTabs({ initialRouteName }: { initialRouteName: string }) {
+  const reduceMotion = useRon1nReducedMotion();
   return (
     <Tab.Navigator
       initialRouteName={initialRouteName}
       tabBar={(props) => <Ron1nTabBar {...props} />}
-      screenOptions={{ headerShown: false, lazy: true }}
+      screenOptions={{
+        headerShown: false,
+        lazy: true,
+        animation: reduceMotion ? 'none' : 'fade',
+        transitionSpec: { animation: 'timing', config: { duration: Ron1nMotion.screen } },
+      }}
     >
       <Tab.Screen name="Syndicate" component={SyndicateScreen} />
       <Tab.Screen name="Wallet" component={WalletScreen} />
-      <Tab.Screen name="Send" component={SendScreen} />
+      <Tab.Screen name="Send" component={SendScreen} options={{ animation: 'none' }} />
       <Tab.Screen name="Swap" component={SwapScreen} />
       <Tab.Screen name="Assets" component={AssetsScreen} />
       <Tab.Screen name="Security" component={SecurityScreen} />
       <Tab.Screen name="AssetProtection" component={AssetProtectionScreen} />
       <Tab.Screen name="Activity" component={ActivityScreen} />
-      <Tab.Screen name="Settings" component={SettingsScreen} />
+      <Tab.Screen name="Settings" component={SettingsScreen} options={{ animation: 'none' }} />
       <Tab.Screen name="Disclosures" component={DisclosuresScreen} />
     </Tab.Navigator>
   );
 }
 
 export default function App() {
+  return (
+    <SafeAreaProvider>
+      <Ron1nMotionProvider>
+        <AppContent />
+      </Ron1nMotionProvider>
+    </SafeAreaProvider>
+  );
+}
+
+function AppContent() {
   const [checkingVault, setCheckingVault] = useState(true);
   const [hasVault, setHasVault] = useState(false);
   const [initialRoute, setInitialRoute] = useState('Syndicate');

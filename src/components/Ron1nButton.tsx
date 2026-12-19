@@ -99,7 +99,7 @@ export default function Ron1nButton({
         showGradient && styles.gradientClip,
         // Glow is reserved for the primary call-to-action only - every other
         // variant (secondary/outline/danger/ghost) stays flat on purpose.
-        showGradient ? ron1nGlow(Ron1nColors.neonPurple, 'md') : null,
+        showGradient ? ron1nGlow(Ron1nColors.neonPurple, 'sm', { includeElevation: false }) : null,
       ]}
     >
       {showGradient ? (
@@ -107,6 +107,7 @@ export default function Ron1nButton({
           colors={Ron1nGradients.primaryButton}
           start={{ x: 0, y: 0 }}
           end={{ x: 1, y: 0 }}
+          pointerEvents="none"
           style={StyleSheet.absoluteFillObject}
         />
       ) : null}
@@ -128,7 +129,6 @@ export default function Ron1nButton({
                 styles.label,
                 { color: isInactive ? Ron1nColors.disabled : tone.text },
               ]}
-              numberOfLines={1}
             >
               {label}
             </Text>
@@ -141,7 +141,8 @@ export default function Ron1nButton({
 
 const styles = StyleSheet.create({
   base: {
-    height: Ron1nButtonHeight,
+    minHeight: Ron1nButtonHeight,
+    paddingVertical: Ron1nSpacing.sm + 2,
     borderRadius: Ron1nRadii.button,
     borderWidth: StyleSheet.hairlineWidth,
     alignItems: 'center',
@@ -158,7 +159,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    zIndex: 1,
+    flexShrink: 1,
   },
   icon: {
     marginRight: Ron1nSpacing.sm,
@@ -166,6 +167,9 @@ const styles = StyleSheet.create({
   label: {
     ...Ron1nTypography.label,
     fontSize: 12,
-    letterSpacing: 1,
+    letterSpacing: 0.6,
+    lineHeight: 17,
+    flexShrink: 1,
+    textAlign: 'center',
   },
 });

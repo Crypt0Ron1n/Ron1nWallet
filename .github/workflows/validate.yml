@@ -1,0 +1,80 @@
+name: Validate RON1N
+on:
+  pull_request:
+  push:
+    branches: [main, feature/premium-ui-overhaul]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - name: Reconcile dependency lockfile for pre-release validation
+        run: npm install --package-lock-only --ignore-scripts --no-audit --no-fund
+      - name: Install locked dependencies
+        run: npm ci
+      - name: Preserve regenerated lockfile for review
+        uses: actions/upload-artifact@v4
+        with:
+          name: reconciled-package-lock
+          path: package-lock.json
+      - name: TypeScript validation
+        run: npx --no-install tsc --noEmit
+      - name: Compile deterministic chart tests
+        run: npx --no-install tsc --strict --skipLibCheck --target ES2022 --module commonjs --outDir /tmp/ron1n-chart-tests src/utils/sparklineMath.selfTest.ts src/utils/candlestickMath.selfTest.ts
+      - name: Execute chart regression tests
+        run: |
+          node <<'NODE'
+          const suites = [
+            require('/tmp/ron1n-chart-tests/sparklineMath.selfTest.js').SparklineMathSelfTestService,
+            require('/tmp/ron1n-chart-tests/candlestickMath.selfTest.js').CandlestickMathSelfTestService
+          ];
+          for (const suite of suites) {
+            const result = suite.run();
+            for (const check of result.checks) {
+              console.log(check.passed ? 'PASS' : 'FAIL', check.name, check.detail);
+            }
+            if (!result.passed) process.exitCode = 1;
+          }
+          NODE
+      - name: Compile offline ERC20 validation tests
+        run: npx --no-install tsc --strict --skipLibCheck --target ES2022 --module commonjs --moduleResolution node --esModuleInterop --outDir /tmp/ron1n-erc20-tests src/services/transactions/Erc20OfflineValidation.selfTest.ts
+      - name: Execute offline ERC20 validation tests
+        env:
+          NODE_PATH: ${{ github.workspace }}/node_modules
+        run: |
+          node <<'NODE'
+          const { Erc20OfflineValidationSelfTestService } = require('/tmp/ron1n-erc20-tests/services/transactions/Erc20OfflineValidation.selfTest.js');
+          Erc20OfflineValidationSelfTestService.run().then(result => {
+            for (const check of result.checks) console.log(check.passed ? 'PASS' : 'FAIL', check.name, check.detail);
+            if (!result.passed) process.exitCode = 1;
+          }).catch(error => { console.error(error); process.exitCode = 1; });
+          NODE
+      - name: Compile native chain construction tests
+        run: npx --no-install tsc --strict --skipLibCheck --target ES2022 --module commonjs --moduleResolution node --esModuleInterop --outDir /tmp/ron1n-chain-tests src/services/chains/ChainConstruction.selfTest.ts
+      - name: Execute native chain construction tests
+        env:
+          NODE_PATH: ${{ github.workspace }}/node_modules
+        run: |
+          node <<'NODE'
+          const { ChainConstructionSelfTestService } = require('/tmp/ron1n-chain-tests/services/chains/ChainConstruction.selfTest.js');
+          ChainConstructionSelfTestService.run().then(result => {
+            for (const check of result.checks) console.log(check.passed ? 'PASS' : 'FAIL', check.name, check.detail);
+            if (!result.passed) process.exitCode = 1;
+          }).catch(error => { console.error(error); process.exitCode = 1; });
+          NODE
+      - name: Validate offline funding arithmetic
+        run: |
+          npx --no-install tsc --strict --skipLibCheck --target ES2022 --module commonjs --outDir /tmp/ron1n-funding-tests src/services/transactions/OfflineFundingValidation.selfTest.ts
+          node -e "console.log('Funding checks passed:', require('/tmp/ron1n-funding-tests/OfflineFundingValidation.selfTest.js').runFundingTests())"
+      - name: Validate Shadow address lifecycle
+        run: |
+          npx --no-install tsc --strict --skipLibCheck --target ES2022 --module commonjs --outDir /tmp/ron1n-shadow-tests src/services/privacy/ShadowAddressPolicy.selfTest.ts
+          node -e "require('/tmp/ron1n-shadow-tests/ShadowAddressPolicy.selfTest.js').runShadowAddressTests(); console.log('Shadow lifecycle checks passed')"

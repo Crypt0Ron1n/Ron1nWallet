@@ -23,7 +23,7 @@ const VIEW_WIDTH = 100;
  * fill whatever width its parent card gives it, with no manual measurement -
  * this is what makes it responsive on Android, narrow phones, and web alike.
  */
-export default function Ron1nSparkline({ data, trend, height = 36 }: Props) {
+export default function Ron1nSparkline({ data, trend, height = 52 }: Props) {
   const geometry = data ? buildSparklineGeometry(data, VIEW_WIDTH, height) : null;
 
   if (!geometry) {
@@ -46,7 +46,7 @@ export default function Ron1nSparkline({ data, trend, height = 36 }: Props) {
           fill="none"
           stroke={color}
           strokeWidth={geometry.flat ? 1 : 1.5}
-          strokeOpacity={0.55}
+          strokeOpacity={0.85}
           strokeLinejoin="round"
           strokeLinecap="round"
         />

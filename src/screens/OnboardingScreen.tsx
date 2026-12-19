@@ -2,7 +2,6 @@ import React, { useMemo, useState } from 'react';
 import {
   Alert,
   Image,
-  ScrollView,
   StyleSheet,
   Text,
   TextInput,
@@ -282,8 +281,7 @@ export default function OnboardingScreen({ onComplete }: OnboardingScreenProps) 
   );
 
   return (
-    <Ron1nScreen>
-      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.content}>
+    <Ron1nScreen key={step} standalone>
         <View style={styles.header}>
           <Image source={require('../../assets/rs-graffiti.png')} style={styles.logo} />
           <Text style={styles.title}>RON1N SYNDICATE</Text>
@@ -294,15 +292,11 @@ export default function OnboardingScreen({ onComplete }: OnboardingScreenProps) 
         {step === 'show_phrase' && renderShowPhrase()}
         {step === 'confirm_phrase' && renderConfirmPhrase()}
         {step === 'restore' && renderRestore()}
-      </ScrollView>
     </Ron1nScreen>
   );
 }
 
 const styles = StyleSheet.create({
-  content: {
-    paddingBottom: 120,
-  },
   header: {
     alignItems: 'center',
     marginTop: 20,
