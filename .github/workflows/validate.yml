@@ -27,6 +27,8 @@ jobs:
           path: package-lock.json
       - name: TypeScript validation
         run: npx --no-install tsc --noEmit
+      - name: Execute application regression suite
+        run: npm test
       - name: Compile deterministic chart tests
         run: npx --no-install tsc --strict --skipLibCheck --target ES2022 --module commonjs --outDir /tmp/ron1n-chart-tests src/utils/sparklineMath.selfTest.ts src/utils/candlestickMath.selfTest.ts
       - name: Execute chart regression tests
