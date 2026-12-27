@@ -10,6 +10,12 @@ export type Ron1nEvmNetwork = {
   chainId: number;
 };
 
+// Every symbol below shares the single EVM address/identity - rotating that
+// address protects all of them at once. Kept as a plain constant (not
+// derived from getEvmNetworks, which needs an address) so callers that only
+// need "is this symbol part of the EVM family" don't need one.
+export const EVM_FAMILY_SYMBOLS = ['ETH', 'AVAX', 'CRO', 'BERA', 'BASE', 'POL', 'ARB'] as const;
+
 export class WalletService {
   static createMnemonic(): string {
     return generateMnemonic(wordlist, 256);
@@ -44,14 +50,30 @@ export class WalletService {
   }
 
   static getEvmNetworks(ethAddress: string): Ron1nEvmNetwork[] {
-    return [
-      { symbol: 'ETH', name: 'Ethereum', address: ethAddress, chainId: 1 },
-      { symbol: 'AVAX', name: 'Avalanche C-Chain', address: ethAddress, chainId: 43114 },
-      { symbol: 'CRO', name: 'Cronos', address: ethAddress, chainId: 25 },
-      { symbol: 'BERA', name: 'Berachain', address: ethAddress, chainId: 80094 },
-      { symbol: 'BASE', name: 'Base', address: ethAddress, chainId: 8453 },
-      { symbol: 'POL', name: 'Polygon', address: ethAddress, chainId: 137 },
-      { symbol: 'ARB', name: 'Arbitrum', address: ethAddress, chainId: 42161 },
-    ];
+    const names: Record<(typeof EVM_FAMILY_SYMBOLS)[number], string> = {
+      ETH: 'Ethereum',
+      AVAX: 'Avalanche C-Chain',
+      CRO: 'Cronos',
+      BERA: 'Berachain',
+      BASE: 'Base',
+      POL: 'Polygon',
+      ARB: 'Arbitrum',
+    };
+    const chainIds: Record<(typeof EVM_FAMILY_SYMBOLS)[number], number> = {
+      ETH: 1,
+      AVAX: 43114,
+      CRO: 25,
+      BERA: 80094,
+      BASE: 8453,
+      POL: 137,
+      ARB: 42161,
+    };
+
+    return EVM_FAMILY_SYMBOLS.map((symbol) => ({
+      symbol,
+      name: names[symbol],
+      address: ethAddress,
+      chainId: chainIds[symbol],
+    }));
   }
 }
