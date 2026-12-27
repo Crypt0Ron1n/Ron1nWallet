@@ -16,6 +16,7 @@ import * as Clipboard from 'expo-clipboard';
 
 import ManualSyncConsentModal from '../components/ManualSyncConsentModal';
 import { PrivacyModeService } from '../services/PrivacyModeService';
+import { PortfolioCacheService } from '../services/PortfolioCacheService';
 import { PriceService } from '../services/PriceService';
 import ReceiveModal, { type AssetInfo } from '../components/ReceiveModal';
 import KeyRotationModal from '../components/KeyRotationModal';
@@ -85,6 +86,7 @@ export default function WalletScreen() {
   );
   const [totalBalanceUsd, setTotalBalanceUsd] = useState<number | null>(null);
   const [unpricedAssetCount, setUnpricedAssetCount] = useState(0);
+  const [portfolioCachedAt, setPortfolioCachedAt] = useState<string | null>(null);
 
   const autoSyncedRef = useRef(false);
   const lastSyncAtRef = useRef(0);
@@ -99,14 +101,14 @@ export default function WalletScreen() {
     return () => clearInterval(id);
   }, []);
 
-  const syncFreshness = useMemo<'hidden' | 'never' | 'live' | 'stale' | 'partial'>(() => {
+  const syncFreshness = useMemo<'hidden' | 'never' | 'live' | 'stale' | 'partial' | 'cached'>(() => {
     void clockTick;
     if (privacyMode) return 'hidden';
-    if (!lastSyncedAt) return 'never';
+    if (!lastSyncedAt) return portfolioCachedAt ? 'cached' : 'never';
     if (syncIssues.length > 0) return 'partial';
     const age = Date.now() - new Date(lastSyncedAt).getTime();
     return age > STALE_AFTER_MS ? 'stale' : 'live';
-  }, [privacyMode, lastSyncedAt, syncIssues, clockTick, STALE_AFTER_MS]);
+  }, [privacyMode, lastSyncedAt, syncIssues, clockTick, STALE_AFTER_MS, portfolioCachedAt]);
 
   const syncFreshnessLabel = useMemo(() => {
     if (isSyncing) return 'Syncing';
@@ -123,6 +125,8 @@ export default function WalletScreen() {
       }
       case 'partial':
         return 'Partial sync';
+      case 'cached':
+        return 'Offline — cached';
       default:
         return 'Sync';
     }
@@ -132,6 +136,15 @@ export default function WalletScreen() {
     void (async () => {
       const enabled = await PrivacyModeService.isEnabled();
       setPrivacyMode(enabled);
+
+      if (!enabled) {
+        const cached = await PortfolioCacheService.load();
+        if (cached) {
+          setBalances(cached.balances);
+          setPortfolioCachedAt(cached.cachedAt);
+        }
+      }
+
       await loadWalletAssets();
     })();
   }, []);
@@ -201,8 +214,16 @@ export default function WalletScreen() {
 
       setTotalBalanceUsd(total);
       setUnpricedAssetCount(unpriced);
+
+      // Only persist a cache snapshot once a real sync has populated these
+      // balances this session - otherwise a cache-seeded initial render
+      // would just rewrite the same snapshot it was loaded from.
+      if (lastSyncedAt) {
+        setPortfolioCachedAt(null);
+        await PortfolioCacheService.save(balances, prices);
+      }
     })();
-  }, [balances]);
+  }, [balances, lastSyncedAt]);
 
   const loadWalletAssets = async () => {
     try {
@@ -695,13 +716,15 @@ export default function WalletScreen() {
                 ? 'Balances hidden while Privacy Mode is on'
                 : totalBalanceUsd === null
                   ? 'Syncing your balances…'
-                  : syncFreshness === 'partial'
-                    ? `${assets.length} assets · last good sync, some providers unreachable`
-                    : syncFreshness === 'stale'
-                      ? `${assets.length} assets · ${syncFreshnessLabel.toLowerCase()}`
-                      : unpricedAssetCount > 0
-                        ? `${assets.length} assets · ${unpricedAssetCount} not priced yet`
-                        : `${assets.length} assets · held locally, self-custody`}
+                  : syncFreshness === 'cached'
+                    ? `${assets.length} assets · showing cached balances, tap Sync to refresh`
+                    : syncFreshness === 'partial'
+                      ? `${assets.length} assets · last good sync, some providers unreachable`
+                      : syncFreshness === 'stale'
+                        ? `${assets.length} assets · ${syncFreshnessLabel.toLowerCase()}`
+                        : unpricedAssetCount > 0
+                          ? `${assets.length} assets · ${unpricedAssetCount} not priced yet`
+                          : `${assets.length} assets · held locally, self-custody`}
             </Text>
 
             {assets[0] ? (
@@ -776,7 +799,8 @@ export default function WalletScreen() {
                 style={[
                   styles.syncDot,
                   syncFreshness === 'live' && styles.syncDotLive,
-                  (syncFreshness === 'partial' || syncFreshness === 'stale') && styles.syncDotStale,
+                  (syncFreshness === 'partial' || syncFreshness === 'stale' || syncFreshness === 'cached') &&
+                    styles.syncDotStale,
                 ]}
               />
               <Text
