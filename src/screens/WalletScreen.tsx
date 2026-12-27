@@ -13,6 +13,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import { LinearGradient } from 'expo-linear-gradient';
 import * as Clipboard from 'expo-clipboard';
+import * as Haptics from 'expo-haptics';
 
 import ManualSyncConsentModal from '../components/ManualSyncConsentModal';
 import { PrivacyModeService } from '../services/PrivacyModeService';
@@ -320,6 +321,8 @@ export default function WalletScreen() {
   };
 
   const togglePrivacyMode = () => {
+    void Haptics.selectionAsync().catch(() => {});
+
     if (privacyMode) {
       // Turning privacy mode OFF means the wallet will start auto-syncing
       // public-chain data. That's the one moment that deserves a heads-up.
@@ -352,6 +355,7 @@ export default function WalletScreen() {
       return;
     }
 
+    void Haptics.selectionAsync().catch(() => {});
     void performSync({ silent: false });
   };
 
