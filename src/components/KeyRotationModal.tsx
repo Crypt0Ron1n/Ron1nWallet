@@ -10,7 +10,10 @@ import {
   QuantumExposureRecord,
 } from '../services/QuantumExposureService';
 import { EvmAddressRotationService } from '../services/security/EvmAddressRotationService';
+import { EVM_FAMILY_SYMBOLS } from '../services/WalletService';
 import { Ron1nColors, Ron1nGlass, Ron1nMonospace, Ron1nRadii, type Ron1nStatusTone } from '../theme/ron1nTheme';
+
+const EVM_FAMILY_SET = new Set<string>(EVM_FAMILY_SYMBOLS);
 
 const EXPOSURE_STATUS_TONE: Record<string, Ron1nStatusTone> = {
   SAFE: 'success',
@@ -59,11 +62,13 @@ export default function KeyRotationModal({
     }
   };
 
+  const isEvmFamily = EVM_FAMILY_SET.has(symbol.toUpperCase());
+
   const handleRotateNow = async () => {
-    if (symbol.toUpperCase() !== 'ETH') {
+    if (!isEvmFamily) {
       Alert.alert(
         'Not Available Yet',
-        `Real address rotation (sweep + retire) is only wired up for ETH right now. ${symbol} is coming soon.`
+        `Real address rotation (sweep + retire) is only wired up for the EVM family (ETH, AVAX, CRO, BERA, BASE, POL, ARB) right now. ${symbol} is coming soon.`
       );
       return;
     }
@@ -78,9 +83,14 @@ export default function KeyRotationModal({
       console.log('[RON1N_ROTATE_RESULT]', result);
 
       if (result.status === 'ROTATED_EMPTY' || result.status === 'ROTATED_SWEPT') {
+        const otherChainsNote =
+          symbol.toUpperCase() !== 'ETH'
+            ? '\n\nThis swept the ETH balance only. If the retired address still holds a balance on another EVM network, it remains spendable from that address and will show up under "retired addresses" until it has its own sweep.'
+            : '';
+
         Alert.alert(
           'Address Rotated',
-          `${currentAddress} is now retired and can no longer send or receive.\n\nNew active address:\n${result.newAddress}`
+          `${currentAddress} is now retired and can no longer send or receive on Ethereum.\n\nNew active address:\n${result.newAddress}${otherChainsNote}`
         );
         onSelectFreshKey(result.newAddress ?? '');
         onClose();

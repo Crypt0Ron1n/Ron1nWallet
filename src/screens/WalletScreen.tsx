@@ -45,7 +45,7 @@ import { ChainActivityCacheService } from '../services/transactions/ChainActivit
 import { Ron1nTransaction } from '../services/transactions/types';
 import { ActivityService } from '../services/transactions/ActivityService';
 import { VaultService } from '../services/VaultService';
-import { WalletService } from '../services/WalletService';
+import { WalletService, EVM_FAMILY_SYMBOLS } from '../services/WalletService';
 import { ReceiveIdentityService } from '../services/identity/ReceiveIdentityService';
 import type { SupportedChain } from '../services/crypto/types';
 import { Ron1nColors, Ron1nGradients, Ron1nMonospace, Ron1nRadii, Ron1nSpacing, Ron1nTypography, ron1nLift } from '../theme/ron1nTheme';
@@ -546,11 +546,15 @@ export default function WalletScreen() {
   const openRotation = async (asset: WalletAsset) => {
     const symbol = asset.symbol.toUpperCase();
 
-    if (symbol !== 'ETH') {
+    if (!(EVM_FAMILY_SYMBOLS as readonly string[]).includes(symbol)) {
       setRotationTarget({ symbol: asset.symbol, address: asset.address });
       return;
     }
 
+    // Every EVM-family symbol (ETH/AVAX/CRO/BERA/BASE/POL/ARB) shares one
+    // address/identity, so rotating any of them is the same real sweep +
+    // retire operation - always route through the ETH-labeled flow rather
+    // than dead-ending non-ETH symbols with a "coming soon" message.
     const activeSpendIdentity = await IdentityRegistryService.findActive(
       'primary',
       'EVM',
@@ -849,7 +853,10 @@ export default function WalletScreen() {
                     securityLabel={config?.securityLabel}
                     onPress={() => void openReceive(item)}
                     onRotatePress={() => void openRotation(item)}
-                    needsRotation={item.symbol.toUpperCase() === 'ETH' && rotationNeeded}
+                    needsRotation={
+                      (EVM_FAMILY_SYMBOLS as readonly string[]).includes(item.symbol.toUpperCase()) &&
+                      rotationNeeded
+                    }
                     isLoading={isSyncing}
                   />
                 );
