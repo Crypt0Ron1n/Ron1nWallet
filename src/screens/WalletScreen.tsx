@@ -21,6 +21,7 @@ import ReceiveModal, { type AssetInfo } from '../components/ReceiveModal';
 import KeyRotationModal from '../components/KeyRotationModal';
 import Ron1nAssetCard from '../components/Ron1nAssetCard';
 import Ron1nAnimatedBalance from '../components/Ron1nAnimatedBalance';
+import Ron1nButton from '../components/Ron1nButton';
 import Ron1nCard from '../components/Ron1nCard';
 import Ron1nScreen from '../components/Ron1nScreen';
 import Ron1nEmptyState from '../components/Ron1nEmptyState';
@@ -574,6 +575,17 @@ export default function WalletScreen() {
                 <Text style={styles.issueText}>{issue.message}</Text>
               </View>
             ))}
+
+            <View style={styles.retrySyncButton}>
+              <Ron1nButton
+                label={isSyncing ? 'RETRYING…' : 'RETRY SYNC'}
+                variant="outline"
+                fullWidth={false}
+                busy={isSyncing}
+                onPress={requestManualSync}
+                accessibilityHint="Retries syncing the assets that failed above"
+              />
+            </View>
           </View>
         )}
       </Ron1nCard>
@@ -808,6 +820,7 @@ export default function WalletScreen() {
                     onPress={() => void openReceive(item)}
                     onRotatePress={() => void openRotation(item)}
                     needsRotation={item.symbol.toUpperCase() === 'ETH' && rotationNeeded}
+                    isLoading={isSyncing}
                   />
                 );
               })}
@@ -1042,6 +1055,10 @@ const styles = StyleSheet.create({
   issueList: {
     gap: Ron1nSpacing.sm,
     marginTop: Ron1nSpacing.md,
+  },
+  retrySyncButton: {
+    alignSelf: 'flex-start',
+    marginTop: Ron1nSpacing.xs,
   },
   issueRow: {
     borderRadius: 14,
