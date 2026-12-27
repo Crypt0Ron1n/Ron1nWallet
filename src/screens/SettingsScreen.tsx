@@ -10,6 +10,7 @@ import {
 } from 'react-native';
 import * as LocalAuthentication from 'expo-local-authentication';
 import * as Updates from 'expo-updates';
+import { useNavigation } from '@react-navigation/native';
 
 import Ron1nCard from '../components/Ron1nCard';
 import Ron1nScreen from '../components/Ron1nScreen';
@@ -39,6 +40,7 @@ const STARTUP_OPTIONS: { value: StartupDestination; label: string }[] = [
 ];
 
 export default function SettingsScreen() {
+  const navigation = useNavigation<any>();
   const [mode, setMode] = useState<SettingsMode>('settings');
   const [privacyMode, setPrivacyMode] = useState(true);
   const [screenProtection, setScreenProtection] = useState(true);
@@ -747,6 +749,23 @@ export default function SettingsScreen() {
             label="Screen Protection"
             value={screenProtection ? 'Enabled' : 'Disabled'}
           />
+        </Ron1nCard>
+
+        <Ron1nCard>
+          <Text style={styles.sectionTitle}>RELEASE DIAGNOSTICS</Text>
+          <Text style={styles.body}>
+            See exactly which chains are receive-ready vs. send-ready today, and what
+            remains before each one is cleared for production.
+          </Text>
+
+          <TouchableOpacity
+            onPress={() => navigation.navigate('ReleaseDiagnostics')}
+            style={styles.actionButton}
+            accessibilityRole="button"
+            accessibilityLabel="Open release diagnostics"
+          >
+            <Text style={styles.actionText}>VIEW RELEASE DIAGNOSTICS</Text>
+          </TouchableOpacity>
         </Ron1nCard>
 
         <Ron1nCard>
