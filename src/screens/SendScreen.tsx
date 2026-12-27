@@ -43,6 +43,8 @@ import { TransactionLifecycleService } from '../services/transactions/Transactio
 import { RecipientSimilarityService } from '../services/privacy/RecipientSimilarityService';
 import { BalanceService } from '../services/balances/BalanceService';
 import { OfflineFundingValidationService } from '../services/transactions/OfflineFundingValidationService';
+import { TrustedRecipientsService } from '../services/privacy/TrustedRecipientsService';
+import type { SupportedChain } from '../services/crypto/types';
 
 function policyDecisionTone(decision: SecurityPolicyResult['decision']): Ron1nStatusTone {
   if (decision === 'ALLOW') return 'success';
@@ -57,6 +59,18 @@ function policyDecisionTone(decision: SecurityPolicyResult['decision']): Ron1nSt
 const NATIVE_DECIMALS: Record<string, number> = {
   BTC: 8, LTC: 8, SOL: 9, XRP: 6, XLM: 7, ALGO: 6,
 };
+
+function resolveSupportedChain(symbol: string): SupportedChain {
+  switch (symbol.toUpperCase()) {
+    case 'BTC': return 'BITCOIN';
+    case 'LTC': return 'LITECOIN';
+    case 'SOL': return 'SOLANA';
+    case 'XRP': return 'XRP';
+    case 'XLM': return 'STELLAR';
+    case 'ALGO': return 'ALGORAND';
+    default: return 'EVM';
+  }
+}
 
 export default function SendScreen() {
   const reduceMotion = useRon1nReducedMotion();
@@ -77,6 +91,7 @@ export default function SendScreen() {
 
   const [reviewOpen, setReviewOpen] = useState(false);
   const [acknowledged, setAcknowledged] = useState(false);
+  const [rememberRecipient, setRememberRecipient] = useState(false);
   const [providerStatus, setProviderStatus] = useState<ChainProviderStatus | null>(null);
   const [feeQuote, setFeeQuote] = useState<FeeQuote | null>(null);
   const [policyResult, setPolicyResult] = useState<SecurityPolicyResult | null>(null);
@@ -301,14 +316,19 @@ export default function SendScreen() {
       // against every address this wallet has actually sent this asset to
       // before - advisory only, never blocks or substitutes the recipient.
       try {
-        const priorLifecycle = await TransactionLifecycleService.listAll();
+        const chain = resolveSupportedChain(asset.symbol);
+        const [priorLifecycle, trustedContacts] = await Promise.all([
+          TransactionLifecycleService.listAll(),
+          TrustedRecipientsService.list(chain),
+        ]);
         const priorRecipients = priorLifecycle
           .filter((record) => record.asset.toUpperCase() === asset.symbol.toUpperCase())
           .map((record) => record.to);
+        const knownRecipients = [...priorRecipients, ...trustedContacts.map((c) => c.address)];
         const isEvmAddress = asset.family === 'EVM' || asset.family === 'TOKEN';
 
         setRecipientPoisoningWarning(
-          RecipientSimilarityService.suspicious(recipient, priorRecipients, isEvmAddress)
+          RecipientSimilarityService.suspicious(recipient, knownRecipients, isEvmAddress)
         );
       } catch {
         // Advisory check only - never blocks review on failure.
@@ -473,6 +493,23 @@ export default function SendScreen() {
       );
       const reconciliation = broadcastResult.reconciliation;
 
+      // Broadcast genuinely succeeded (accepted by the network either way) -
+      // safe to remember the recipient now, never before this point.
+      if (
+        rememberRecipient &&
+        (reconciliation.status === 'CONFIRMED' || reconciliation.status === 'PENDING')
+      ) {
+        try {
+          await TrustedRecipientsService.add(
+            resolveSupportedChain(asset.symbol),
+            recipient,
+            `${asset.symbol} recipient`
+          );
+        } catch {
+          // Advisory convenience only - never let this fail the send flow.
+        }
+      }
+
       if (reconciliation.status === 'CONFIRMED') {
         await ActivityService.addActivity(
           'SEND_REVIEW',
@@ -560,6 +597,7 @@ export default function SendScreen() {
 
     setReviewOpen(false);
     setAcknowledged(false);
+    setRememberRecipient(false);
 
     try {
       const currentAddress = transactionIntent.from;
@@ -1016,6 +1054,20 @@ export default function SendScreen() {
                   {acknowledged ? '✓ ' : ''}
                   I understand this fee is required by the selected blockchain network
                   and is not paid to Shogun Wallet.
+                </Text>
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                style={[styles.checkBox, rememberRecipient && styles.checkBoxActive]}
+                onPress={() => setRememberRecipient(!rememberRecipient)}
+                accessibilityRole="checkbox"
+                accessibilityState={{ checked: rememberRecipient }}
+                accessibilityLabel="Save this address as a trusted recipient for future address-poisoning checks."
+              >
+                <Text style={styles.checkText}>
+                  {rememberRecipient ? '✓ ' : ''}
+                  Remember this address as a trusted {asset.symbol} recipient (encrypted,
+                  stored only on this device).
                 </Text>
               </TouchableOpacity>
               </ScrollView>
