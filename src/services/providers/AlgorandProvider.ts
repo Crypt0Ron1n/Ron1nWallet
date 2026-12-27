@@ -1,8 +1,12 @@
 import { Ron1nBalance } from '../balances/types';
 import { Ron1nTransaction } from '../transactions/types';
 import { BaseMockProvider } from './BaseMockProvider';
+import { resilientFetch } from '../network/ResilientFetch';
 
-const ALGO_INDEXER = 'https://mainnet-idx.algonode.cloud';
+// Single candidate for now - no second public Algorand indexer is added
+// without verifying it is currently operational (ResilientFetch still gives
+// this bounded timeout/backoff even with one candidate).
+const ALGO_INDEXER_URLS = ['https://mainnet-idx.algonode.cloud'] as const;
 
 function microAlgoToAlgo(value: number) {
   return (value / 1_000_000).toString();
@@ -25,7 +29,9 @@ export class AlgorandProvider extends BaseMockProvider {
 
   async getBalance(address: string): Promise<Ron1nBalance> {
     try {
-      const response = await fetch(`${ALGO_INDEXER}/v2/accounts/${address}`);
+      const response = await resilientFetch(
+        ALGO_INDEXER_URLS.map((base) => `${base}/v2/accounts/${address}`)
+      );
 
       if (response.status === 404) {
         return {
@@ -62,8 +68,8 @@ export class AlgorandProvider extends BaseMockProvider {
 
   async getTransactions(address: string): Promise<Ron1nTransaction[]> {
     try {
-      const response = await fetch(
-        `${ALGO_INDEXER}/v2/accounts/${address}/transactions?limit=25`
+      const response = await resilientFetch(
+        ALGO_INDEXER_URLS.map((base) => `${base}/v2/accounts/${address}/transactions?limit=25`)
       );
 
       const data = await response.json();

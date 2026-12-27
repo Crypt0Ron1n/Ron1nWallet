@@ -1,8 +1,15 @@
 import { Ron1nBalance } from '../balances/types';
 import { Ron1nTransaction } from '../transactions/types';
 import { BaseMockProvider } from './BaseMockProvider';
+import { resilientFetchJson } from '../network/ResilientFetch';
 
-const SOL_RPC = 'https://api.mainnet-beta.solana.com';
+// Ordered by preference - the second entry (a well-known public multi-chain
+// RPC aggregator) is only ever tried if the first fails, times out, or
+// returns a 5xx response (see ResilientFetch).
+const SOL_RPC_URLS = [
+  'https://api.mainnet-beta.solana.com',
+  'https://solana-rpc.publicnode.com',
+] as const;
 
 function lamportsToSol(lamports: number) {
   return (lamports / 1_000_000_000).toString();
@@ -25,7 +32,7 @@ export class SolanaProvider extends BaseMockProvider {
 
   async getBalance(address: string): Promise<Ron1nBalance> {
     try {
-      const response = await fetch(SOL_RPC, {
+      const data = await resilientFetchJson<any>(SOL_RPC_URLS, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -36,7 +43,6 @@ export class SolanaProvider extends BaseMockProvider {
         }),
       });
 
-      const data = await response.json();
       const lamports = data.result?.value ?? 0;
 
       return {
@@ -60,7 +66,7 @@ export class SolanaProvider extends BaseMockProvider {
 
   async getTransactions(address: string): Promise<Ron1nTransaction[]> {
     try {
-      const response = await fetch(SOL_RPC, {
+      const data = await resilientFetchJson<any>(SOL_RPC_URLS, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -71,7 +77,6 @@ export class SolanaProvider extends BaseMockProvider {
         }),
       });
 
-      const data = await response.json();
       const result = data.result;
 
       if (!Array.isArray(result)) return [];

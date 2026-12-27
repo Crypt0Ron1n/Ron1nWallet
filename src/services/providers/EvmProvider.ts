@@ -4,6 +4,7 @@ import { ethers } from 'ethers';
 import type { SignedPayload } from '../crypto/types';
 import type { BroadcastReconciliation } from './types';
 import { BaseMockProvider } from './BaseMockProvider';
+import { resilientFetch } from '../network/ResilientFetch';
 
 const ERC20_TRANSFER_SELECTOR = ethers.id('transfer(address,uint256)').slice(0, 10);
 export const ERC20_APPROVE_SELECTOR = ethers.id('approve(address,uint256)').slice(0, 10);
@@ -53,14 +54,22 @@ const QUOTE_EXACT_INPUT_SINGLE_SELECTOR = ethers
 const ERC20_GAS_ESTIMATE_BUFFER_BPS = 2000; // 20%
 const BPS_DENOMINATOR = 10000n;
 
-const RPC_URLS: Record<string, string> = {
-  ETH: 'https://ethereum.publicnode.com',
-  AVAX: 'https://api.avax.network/ext/bc/C/rpc',
-  CRO: 'https://evm.cronos.org',
-  BERA: 'https://rpc.berachain.com',
-  BASE: 'https://mainnet.base.org',
-  POL: 'https://polygon-rpc.com',
-  ARB: 'https://arb1.arbitrum.io/rpc',
+// Ordered by preference - a second entry is only added where a specific,
+// well-known public endpoint is confidently known (Ankr's rpc.ankr.com/<chain>
+// pattern is well-documented and consistent); CRO and BERA stay
+// single-candidate rather than guessing at an unverified second endpoint.
+// read-only methods use ResilientFetch across all candidates for a chain;
+// broadcastSignedTransaction deliberately keeps using only the first entry
+// (networkState/this.rpcUrl) - see its own comment for why that path is
+// left untouched.
+const RPC_URLS: Record<string, readonly string[]> = {
+  ETH: ['https://ethereum.publicnode.com', 'https://rpc.ankr.com/eth'],
+  AVAX: ['https://api.avax.network/ext/bc/C/rpc', 'https://rpc.ankr.com/avalanche'],
+  CRO: ['https://evm.cronos.org'],
+  BERA: ['https://rpc.berachain.com'],
+  BASE: ['https://mainnet.base.org', 'https://rpc.ankr.com/base'],
+  POL: ['https://polygon-rpc.com', 'https://rpc.ankr.com/polygon'],
+  ARB: ['https://arb1.arbitrum.io/rpc', 'https://rpc.ankr.com/arbitrum'],
 };
 
 /**
@@ -225,13 +234,20 @@ function boundedResponseText(text: string): string {
 
 export class EvmProvider extends BaseMockProvider {
   chainId: number;
+  /** First configured RPC candidate - kept for existing `!this.rpcUrl`
+   * availability checks and status messages. Read-only methods use
+   * `this.rpcUrls` (the full ordered candidate list) via ResilientFetch;
+   * `broadcastSignedTransaction` deliberately still uses this single value
+   * only - see its own comment. */
   rpcUrl?: string;
+  rpcUrls: readonly string[];
   historyApiUrl?: string;
 
   constructor(chain: string, chainId: number, rpcUrl?: string) {
     super(chain, 'EVM');
     this.chainId = chainId;
-    this.rpcUrl = rpcUrl ?? RPC_URLS[chain];
+    this.rpcUrls = rpcUrl ? [rpcUrl] : RPC_URLS[chain] ?? [];
+    this.rpcUrl = this.rpcUrls[0];
     this.historyApiUrl = HISTORY_API_URLS[chain];
   }
 
@@ -252,15 +268,17 @@ export class EvmProvider extends BaseMockProvider {
       return BigInt(0);
     }
 
-    const response = await fetch(this.rpcUrl, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        jsonrpc: '2.0',
-        id: 1,
-        method: 'eth_gasPrice',
-        params: [],
-      }),
+    const response = await resilientFetch(this.rpcUrls, {
+      init: {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          jsonrpc: '2.0',
+          id: 1,
+          method: 'eth_gasPrice',
+          params: [],
+        }),
+      },
     });
 
     if (!response.ok) {
@@ -289,15 +307,17 @@ export class EvmProvider extends BaseMockProvider {
     }
 
     try {
-      const response = await fetch(this.rpcUrl, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          jsonrpc: '2.0',
-          id: 1,
-          method: 'eth_getBalance',
-          params: [address, 'latest'],
-        }),
+      const response = await resilientFetch(this.rpcUrls, {
+        init: {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            jsonrpc: '2.0',
+            id: 1,
+            method: 'eth_getBalance',
+            params: [address, 'latest'],
+          }),
+        },
       });
 
       if (!response.ok) {
@@ -421,10 +441,12 @@ export class EvmProvider extends BaseMockProvider {
       throw new Error(`${this.chain} RPC call blocked: endpoint unavailable`);
     }
 
-    const response = await fetch(this.rpcUrl, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }),
+    const response = await resilientFetch(this.rpcUrls, {
+      init: {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }),
+      },
     });
 
     if (!response.ok) {

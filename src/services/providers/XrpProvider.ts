@@ -1,8 +1,12 @@
 import { Ron1nBalance } from '../balances/types';
 import { Ron1nTransaction } from '../transactions/types';
 import { BaseMockProvider } from './BaseMockProvider';
+import { resilientFetchJson } from '../network/ResilientFetch';
 
-const XRP_RPC = 'https://s1.ripple.com:51234';
+const XRP_RPC_URLS = [
+  'https://s1.ripple.com:51234',
+  'https://s2.ripple.com:51234',
+] as const;
 
 function dropsToXrp(drops: string | number) {
   return (Number(drops) / 1_000_000).toString();
@@ -25,7 +29,7 @@ export class XrpProvider extends BaseMockProvider {
 
   async getBalance(address: string): Promise<Ron1nBalance> {
     try {
-      const response = await fetch(XRP_RPC, {
+      const data = await resilientFetchJson<any>(XRP_RPC_URLS, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -38,8 +42,6 @@ export class XrpProvider extends BaseMockProvider {
           ],
         }),
       });
-
-      const data = await response.json();
 
       if (data.result?.error === 'actNotFound') {
         return {
@@ -75,7 +77,7 @@ export class XrpProvider extends BaseMockProvider {
 
   async getTransactions(address: string): Promise<Ron1nTransaction[]> {
     try {
-      const response = await fetch(XRP_RPC, {
+      const data = await resilientFetchJson<any>(XRP_RPC_URLS, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -91,7 +93,6 @@ export class XrpProvider extends BaseMockProvider {
         }),
       });
 
-      const data = await response.json();
       const txs = data.result?.transactions;
 
       if (!Array.isArray(txs)) return [];

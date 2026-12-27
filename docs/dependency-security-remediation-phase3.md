@@ -138,3 +138,36 @@ minimatch, image-size, postcss, the three `@expo/*` CLI packages) versus
 genuinely unreachable dead code (the entire Hedera/protobufjs/grpc-js
 chain, since `HederaOfflineSigner.ts` has zero importers). See the
 consolidated report for the full count reconciliation.
+
+## Addendum (2026-12-27) — Solana read-path reassessed with evidence
+
+Per the explicit instruction to "reassess Solana read-path exposure
+independently of broadcast restrictions": `SolanaProvider.ts` (the
+actual balance/activity read path wired into `ProviderFactory`) makes
+live reads via plain `fetch()` POSTing raw JSON-RPC bodies directly to
+a Solana RPC endpoint — it does **not** instantiate `@solana/web3.js`'s
+`Connection` class at all. The same pattern holds for every other live
+read provider (`XrpProvider`, `StellarProvider`, `AlgorandProvider`,
+`UtxoProvider` for BTC/LTC) — all use plain `fetch()` against each
+chain's own public REST/RPC API, never a heavy SDK client.
+
+`@solana/web3.js` is only imported (via `import * as SolanaWeb3`) in
+`ChainAdapterFactory.ts` and `SolanaOfflineSigner.ts`, for offline
+transaction construction/signing (`Keypair`, `PublicKey`,
+`SystemProgram`, `Transaction`) — never for `Connection`/RPC.
+
+**Revised finding**: the vulnerable `jayson`/`stream-json`/old-`uuid`
+chain ships in the Android bundle (Metro bundles the whole
+`@solana/web3.js` module graph once any part of it is imported — it
+does not tree-shake unused classes out of third-party packages), but
+is **never actually invoked at runtime** by any code path in this app
+today, the same dormant-dead-code category as the Hedera chain,
+reached via an unused class rather than an unused file. This is a
+stronger statement than the original report's "real but gated" — it is
+reachable in the bundle but not executed, independent of and in
+addition to the existing broadcast gating.
+
+This also confirms every live chain read (SOL, XRP, XLM, ALGO, BTC/LTC)
+shares the same single-hardcoded-RPC-endpoint-via-fetch pattern with no
+failover — see the RPC failover work in the Phase 2 high-priority track
+of the critical/high completion sprint for the fix.
