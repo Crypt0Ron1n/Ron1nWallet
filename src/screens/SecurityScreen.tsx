@@ -28,6 +28,11 @@ import {
   type AddressRotationPrepRecord,
   type RotationPrepStatus,
 } from '../services/security/AddressRotationPrepService';
+import {
+  ConsolidatedBalanceService,
+  type RetiredBalanceCheckResult,
+} from '../services/balances/ConsolidatedBalanceService';
+import Ron1nButton from '../components/Ron1nButton';
 import { Ron1nColors, Ron1nGlass, type Ron1nStatusTone } from '../theme/ron1nTheme';
 
 const EXPOSURE_TONE: Record<ExposureLevel, Ron1nStatusTone> = {
@@ -99,6 +104,8 @@ export default function SecurityScreen() {
   const [portfolioReport, setPortfolioReport] = useState<PortfolioExposureReport | null>(null);
   const [rotationRecords, setRotationRecords] = useState<AddressRotationPrepRecord[]>([]);
   const [score, setScore] = useState(82);
+  const [retiredBalanceResult, setRetiredBalanceResult] = useState<RetiredBalanceCheckResult | null>(null);
+  const [checkingRetiredBalances, setCheckingRetiredBalances] = useState(false);
 
   const load = async () => {
     try {
@@ -219,6 +226,26 @@ export default function SecurityScreen() {
     } catch (error) {
       console.error('Rotation status update failed:', error);
       Alert.alert('Update Failed', 'Unable to update rotation prep status.');
+    }
+  };
+
+  const checkRetiredBalances = async () => {
+    setCheckingRetiredBalances(true);
+
+    try {
+      const result = await ConsolidatedBalanceService.getRetiredEvmBalances('primary');
+      setRetiredBalanceResult(result);
+
+      await ActivityService.addActivity(
+        'SECURITY',
+        'Retired Address Balance Check',
+        `${result.found.length} balance(s) found on retired addresses, ${result.failures.length} check(s) failed.`
+      );
+    } catch (error) {
+      console.error('Retired balance check failed:', error);
+      Alert.alert('Check Failed', 'Unable to check retired addresses for balance right now.');
+    } finally {
+      setCheckingRetiredBalances(false);
     }
   };
 
@@ -437,6 +464,60 @@ export default function SecurityScreen() {
                 />
               ))}
             </View>
+          )}
+        </Ron1nCard>
+
+        <Ron1nCard>
+          <Text style={styles.cardTitle}>RETIRED ADDRESS BALANCES</Text>
+
+          <Text style={styles.cardText}>
+            Rotating an EVM address only sweeps its ETH balance. If a retired address
+            ever received AVAX, CRO, BERA, BASE, POL, or ARB directly, that balance
+            stays on the old address and won't appear anywhere else - check here so it
+            is never silently lost from view. This is a read-only check; it never moves
+            funds and never authorizes spending.
+          </Text>
+
+          <View style={styles.primaryButtonWrap}>
+            <Ron1nButton
+              label={checkingRetiredBalances ? 'CHECKING…' : 'CHECK RETIRED ADDRESSES'}
+              variant="outline"
+              busy={checkingRetiredBalances}
+              onPress={() => void checkRetiredBalances()}
+              accessibilityHint="Checks every retired address for a balance on any EVM-family network. Read-only."
+            />
+          </View>
+
+          {retiredBalanceResult ? (
+            retiredBalanceResult.found.length === 0 && retiredBalanceResult.failures.length === 0 ? (
+              <Text style={styles.emptyPrep}>
+                No balance found on any retired address.
+              </Text>
+            ) : (
+              <View style={styles.rotationList}>
+                {retiredBalanceResult.found.map((item) => (
+                  <View key={`${item.identityId}-${item.symbol}`} style={styles.retiredBalanceRow}>
+                    <Ron1nStatusBadge tone="warning" label={item.symbol} />
+                    <Text style={styles.retiredBalanceText}>
+                      {item.confirmed} {item.symbol} on {item.address.slice(0, 10)}…{item.address.slice(-6)}
+                    </Text>
+                  </View>
+                ))}
+
+                {retiredBalanceResult.failures.map((item) => (
+                  <View key={`${item.identityId}-${item.symbol}-failed`} style={styles.retiredBalanceRow}>
+                    <Ron1nStatusBadge tone="neutral" label={`${item.symbol} UNCHECKED`} />
+                    <Text style={styles.retiredBalanceText}>
+                      Could not check {item.symbol}: {item.error}
+                    </Text>
+                  </View>
+                ))}
+              </View>
+            )
+          ) : (
+            <Text style={styles.emptyPrep}>
+              Not checked yet this session.
+            </Text>
           )}
         </Ron1nCard>
 
@@ -840,6 +921,17 @@ const styles = StyleSheet.create({
   rotationList: {
     gap: 12,
     marginTop: 16,
+  },
+  primaryButtonWrap: {
+    marginTop: 12,
+    alignSelf: 'flex-start',
+  },
+  retiredBalanceRow: {
+    gap: 6,
+  },
+  retiredBalanceText: {
+    color: Ron1nColors.gray,
+    fontSize: 12,
   },
   rotationPrepCard: {
     borderRadius: 16,
