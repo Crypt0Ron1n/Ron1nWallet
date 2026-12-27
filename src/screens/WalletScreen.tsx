@@ -1,4 +1,4 @@
-﻿import React, { useCallback, useEffect, useRef, useState } from 'react';
+﻿import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
@@ -88,6 +88,44 @@ export default function WalletScreen() {
   const autoSyncedRef = useRef(false);
   const lastSyncAtRef = useRef(0);
   const AUTO_SYNC_MIN_INTERVAL_MS = 60_000;
+  const STALE_AFTER_MS = 5 * 60_000;
+
+  // Drives the relative "Synced 3m ago" label without triggering any
+  // network activity - purely a local clock tick, never a sync trigger.
+  const [clockTick, setClockTick] = useState(0);
+  useEffect(() => {
+    const id = setInterval(() => setClockTick((t) => t + 1), 30_000);
+    return () => clearInterval(id);
+  }, []);
+
+  const syncFreshness = useMemo<'hidden' | 'never' | 'live' | 'stale' | 'partial'>(() => {
+    void clockTick;
+    if (privacyMode) return 'hidden';
+    if (!lastSyncedAt) return 'never';
+    if (syncIssues.length > 0) return 'partial';
+    const age = Date.now() - new Date(lastSyncedAt).getTime();
+    return age > STALE_AFTER_MS ? 'stale' : 'live';
+  }, [privacyMode, lastSyncedAt, syncIssues, clockTick, STALE_AFTER_MS]);
+
+  const syncFreshnessLabel = useMemo(() => {
+    if (isSyncing) return 'Syncing';
+    switch (syncFreshness) {
+      case 'hidden':
+        return 'Sync';
+      case 'never':
+        return 'Sync';
+      case 'live':
+        return 'Live';
+      case 'stale': {
+        const minutes = Math.round((Date.now() - new Date(lastSyncedAt!).getTime()) / 60_000);
+        return `Synced ${minutes}m ago`;
+      }
+      case 'partial':
+        return 'Partial sync';
+      default:
+        return 'Sync';
+    }
+  }, [isSyncing, syncFreshness, lastSyncedAt]);
 
   useEffect(() => {
     void (async () => {
@@ -440,15 +478,21 @@ export default function WalletScreen() {
           ? await IdentityRegistryService.findActive('primary', 'EVM', 'SPEND')
           : null;
 
-      const receiveAddress = activeSpendIdentity
-        ? activeSpendIdentity.address
-        : (
-            await ReceiveIdentityService.getOrCreateIngressIdentity(
-              'primary',
-              chain,
-              0
-            )
-          ).address.address;
+      let receiveAddress: string;
+      let receiveIdentityId: string | undefined;
+
+      if (activeSpendIdentity) {
+        receiveAddress = activeSpendIdentity.address;
+        receiveIdentityId = activeSpendIdentity.identityId;
+      } else {
+        const ingress = await ReceiveIdentityService.getOrCreateIngressIdentity(
+          'primary',
+          chain,
+          0
+        );
+        receiveAddress = ingress.address.address;
+        receiveIdentityId = ingress.identity.identityId;
+      }
 
       await ActivityService.addActivity(
         'RECEIVE_VIEW',
@@ -460,6 +504,7 @@ export default function WalletScreen() {
         symbol: asset.symbol,
         name: asset.name,
         address: receiveAddress,
+        identityId: receiveIdentityId,
       });
 
       setReceiveModalVisible(true);
@@ -513,7 +558,10 @@ export default function WalletScreen() {
 
         {syncIssues.length === 0 ? (
           <View style={styles.syncGoodRow}>
-            <Ron1nStatusBadge tone="success" label="ALL PROVIDERS OK" />
+            <Ron1nStatusBadge
+              tone={syncFreshness === 'stale' ? 'warning' : 'success'}
+              label={syncFreshness === 'stale' ? 'STALE — TAP SYNC TO REFRESH' : 'ALL PROVIDERS OK'}
+            />
           </View>
         ) : (
           <View style={styles.issueList}>
@@ -633,9 +681,13 @@ export default function WalletScreen() {
                 ? 'Balances hidden while Privacy Mode is on'
                 : totalBalanceUsd === null
                   ? 'Syncing your balances…'
-                  : unpricedAssetCount > 0
-                    ? `${assets.length} assets · ${unpricedAssetCount} not priced yet`
-                    : `${assets.length} assets · held locally, self-custody`}
+                  : syncFreshness === 'partial'
+                    ? `${assets.length} assets · last good sync, some providers unreachable`
+                    : syncFreshness === 'stale'
+                      ? `${assets.length} assets · ${syncFreshnessLabel.toLowerCase()}`
+                      : unpricedAssetCount > 0
+                        ? `${assets.length} assets · ${unpricedAssetCount} not priced yet`
+                        : `${assets.length} assets · held locally, self-custody`}
             </Text>
 
             {assets[0] ? (
@@ -702,11 +754,16 @@ export default function WalletScreen() {
               disabled={privacyMode || isSyncing || assets.length === 0}
               style={styles.syncLink}
               activeOpacity={0.75}
+              accessibilityRole="button"
+              accessibilityLabel={`Sync status: ${syncFreshnessLabel}`}
+              accessibilityHint="Syncs balances and activity from the public blockchain"
             >
-              <Ionicons
-                name="sync-outline"
-                size={13}
-                color={privacyMode || isSyncing || assets.length === 0 ? Ron1nColors.disabled : Ron1nColors.muted}
+              <View
+                style={[
+                  styles.syncDot,
+                  syncFreshness === 'live' && styles.syncDotLive,
+                  (syncFreshness === 'partial' || syncFreshness === 'stale') && styles.syncDotStale,
+                ]}
               />
               <Text
                 style={[
@@ -714,7 +771,7 @@ export default function WalletScreen() {
                   (privacyMode || isSyncing || assets.length === 0) && styles.syncLinkTextDisabled,
                 ]}
               >
-                {isSyncing ? 'Syncing' : 'Sync'}
+                {syncFreshnessLabel}
               </Text>
             </TouchableOpacity>
           </View>
@@ -953,6 +1010,18 @@ const styles = StyleSheet.create({
   },
   syncLinkTextDisabled: {
     color: Ron1nColors.disabled,
+  },
+  syncDot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+    backgroundColor: Ron1nColors.disabled,
+  },
+  syncDotLive: {
+    backgroundColor: Ron1nColors.green,
+  },
+  syncDotStale: {
+    backgroundColor: Ron1nColors.gold,
   },
   assetList: {
     paddingBottom: 4,

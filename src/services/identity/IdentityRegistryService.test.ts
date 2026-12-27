@@ -99,6 +99,15 @@ describe('IdentityRegistryService', () => {
     await expect(IdentityRegistryService.activate(entry.identityId)).rejects.toThrow(/invalid lifecycle transition/);
   });
 
+  it('sets and clears a private address label without touching other fields', async () => {
+    const entry = await IdentityRegistryService.reserve(record(1));
+    const labeled = await IdentityRegistryService.setLabel(entry.identityId, 'Exchange deposit');
+    expect(labeled).toMatchObject({ label: 'Exchange deposit', address: entry.address });
+
+    const cleared = await IdentityRegistryService.setLabel(entry.identityId, '   ');
+    expect(cleared?.label).toBeUndefined();
+  });
+
   it('allows a no-op transition to the same lifecycle', async () => {
     const entry = await IdentityRegistryService.reserve(record(1));
     await IdentityRegistryService.activate(entry.identityId);
