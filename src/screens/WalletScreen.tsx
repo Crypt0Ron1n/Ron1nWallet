@@ -640,6 +640,7 @@ export default function WalletScreen() {
                 accessibilityLabel="Refresh wallet"
                 style={styles.iconButton}
                 activeOpacity={0.75}
+                hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
               >
                 <Ionicons name="refresh-outline" size={18} color={Ron1nColors.white} />
               </TouchableOpacity>
@@ -650,6 +651,7 @@ export default function WalletScreen() {
                 accessibilityLabel="Open settings"
                 style={styles.iconButton}
                 activeOpacity={0.75}
+                hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
               >
                 <Ionicons name="settings-outline" size={18} color={Ron1nColors.white} />
               </TouchableOpacity>

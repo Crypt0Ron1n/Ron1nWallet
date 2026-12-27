@@ -86,6 +86,7 @@ export default function Ron1nAssetCard({
         <Ron1nPressable
           style={styles.rotateButton}
           onPress={onRotatePress}
+          hitSlop={8}
           accessibilityRole="button"
           accessibilityLabel={`Rotate ${symbol} address`}
           accessibilityHint="Funds received - rotation recommended, network fee applies"
