@@ -1,6 +1,7 @@
 import { Ron1nBalance } from '../balances/types';
 import { Ron1nTransaction } from '../transactions/types';
 import { BaseMockProvider } from './BaseMockProvider';
+import { resilientFetch } from '../network/ResilientFetch';
 
 function satsToCoin(sats: number) {
   return (sats / 100_000_000).toString();
@@ -11,27 +12,34 @@ export class UtxoProvider extends BaseMockProvider {
     super(chain, 'UTXO');
   }
 
-  private endpoint(address: string) {
+  /**
+   * Both candidates per chain are Esplora-API-compatible (identical REST
+   * shape), so failover between them needs no response-parsing changes.
+   * BTC has a second well-known public Esplora instance (mempool.space);
+   * LTC does not have a second one confirmed here, so it stays
+   * single-candidate rather than guessing at an unverified mirror.
+   */
+  private endpointBases(): readonly string[] {
     if (this.chain === 'BTC') {
-      return `https://blockstream.info/api/address/${address}`;
+      return ['https://blockstream.info/api', 'https://mempool.space/api'];
     }
 
     if (this.chain === 'LTC') {
-      return `https://litecoinspace.org/api/address/${address}`;
+      return ['https://litecoinspace.org/api'];
     }
 
-    return null;
+    return [];
   }
 
   async getBalance(address: string): Promise<Ron1nBalance> {
-    const url = this.endpoint(address);
+    const bases = this.endpointBases();
 
-    if (!url) {
+    if (bases.length === 0) {
       return super.getBalance(address);
     }
 
     try {
-      const response = await fetch(url);
+      const response = await resilientFetch(bases.map((base) => `${base}/address/${address}`));
       const data = await response.json();
 
       const funded =
@@ -61,12 +69,14 @@ export class UtxoProvider extends BaseMockProvider {
   }
 
   async getTransactions(address: string): Promise<Ron1nTransaction[]> {
-    const url = this.endpoint(address);
+    const bases = this.endpointBases();
 
-    if (!url) return [];
+    if (bases.length === 0) return [];
 
     try {
-      const response = await fetch(`${url}/txs`);
+      const response = await resilientFetch(
+        bases.map((base) => `${base}/address/${address}/txs`)
+      );
       const data = await response.json();
 
       if (!Array.isArray(data)) return [];

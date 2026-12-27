@@ -1,8 +1,14 @@
 import { Ron1nBalance } from '../balances/types';
 import { Ron1nTransaction } from '../transactions/types';
 import { BaseMockProvider } from './BaseMockProvider';
+import { resilientFetch } from '../network/ResilientFetch';
 
-const HORIZON = 'https://horizon.stellar.org';
+// Only the official SDF-run instance is listed - no second public Horizon
+// mirror is added here without verifying it actually exists and is
+// currently operational (ResilientFetch still gives this a bounded
+// timeout/backoff even with a single candidate; true multi-provider
+// failover for Stellar is a documented follow-up, not guessed at here).
+const HORIZON_URLS = ['https://horizon.stellar.org'] as const;
 
 export class StellarProvider extends BaseMockProvider {
   constructor() {
@@ -21,7 +27,9 @@ export class StellarProvider extends BaseMockProvider {
 
   async getBalance(address: string): Promise<Ron1nBalance> {
     try {
-      const response = await fetch(`${HORIZON}/accounts/${address}`);
+      const response = await resilientFetch(
+        HORIZON_URLS.map((base) => `${base}/accounts/${address}`)
+      );
 
       if (response.status === 404) {
         return {
@@ -59,8 +67,8 @@ export class StellarProvider extends BaseMockProvider {
 
   async getTransactions(address: string): Promise<Ron1nTransaction[]> {
     try {
-      const response = await fetch(
-        `${HORIZON}/accounts/${address}/payments?order=desc&limit=25`
+      const response = await resilientFetch(
+        HORIZON_URLS.map((base) => `${base}/accounts/${address}/payments?order=desc&limit=25`)
       );
 
       if (response.status === 404) return [];

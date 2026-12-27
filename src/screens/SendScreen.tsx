@@ -41,11 +41,35 @@ import { ProtectBeforeSendService } from '../services/security/ProtectBeforeSend
 import { IdentityRegistryService } from '../services/identity/IdentityRegistryService';
 import { TransactionLifecycleService } from '../services/transactions/TransactionLifecycleService';
 import { RecipientSimilarityService } from '../services/privacy/RecipientSimilarityService';
+import { BalanceService } from '../services/balances/BalanceService';
+import { OfflineFundingValidationService } from '../services/transactions/OfflineFundingValidationService';
+import { TrustedRecipientsService } from '../services/privacy/TrustedRecipientsService';
+import type { SupportedChain } from '../services/crypto/types';
 
 function policyDecisionTone(decision: SecurityPolicyResult['decision']): Ron1nStatusTone {
   if (decision === 'ALLOW') return 'success';
   if (decision === 'BLOCK') return 'danger';
   return 'warning';
+}
+
+// Matches the exact fallback decimals ChainAdapterFactory's own construction
+// branches use (?? defaults) - kept here rather than re-derived, so MAX Send
+// can never disagree with how the amount is actually interpreted at
+// construction time.
+const NATIVE_DECIMALS: Record<string, number> = {
+  BTC: 8, LTC: 8, SOL: 9, XRP: 6, XLM: 7, ALGO: 6,
+};
+
+function resolveSupportedChain(symbol: string): SupportedChain {
+  switch (symbol.toUpperCase()) {
+    case 'BTC': return 'BITCOIN';
+    case 'LTC': return 'LITECOIN';
+    case 'SOL': return 'SOLANA';
+    case 'XRP': return 'XRP';
+    case 'XLM': return 'STELLAR';
+    case 'ALGO': return 'ALGORAND';
+    default: return 'EVM';
+  }
 }
 
 export default function SendScreen() {
@@ -67,6 +91,7 @@ export default function SendScreen() {
 
   const [reviewOpen, setReviewOpen] = useState(false);
   const [acknowledged, setAcknowledged] = useState(false);
+  const [rememberRecipient, setRememberRecipient] = useState(false);
   const [providerStatus, setProviderStatus] = useState<ChainProviderStatus | null>(null);
   const [feeQuote, setFeeQuote] = useState<FeeQuote | null>(null);
   const [policyResult, setPolicyResult] = useState<SecurityPolicyResult | null>(null);
@@ -76,6 +101,7 @@ export default function SendScreen() {
   const [transactionConstruction, setTransactionConstruction] = useState<Awaited<
     ReturnType<typeof TransactionConstructionService.prepare>
   > | null>(null);
+  const [maxSendBusy, setMaxSendBusy] = useState(false);
 
   const normalizeAssetAmount = (value: string): string => {
     let normalized = value
@@ -181,6 +207,97 @@ export default function SendScreen() {
     };
   }, [asset.symbol]);
 
+  /**
+   * Intelligent MAX Send - reuses the already-tested OfflineFundingValidationService
+   * (exact bigint base-unit arithmetic) rather than re-deriving funding math
+   * here. For a token, the fee is paid in a different asset entirely, so MAX
+   * is simply the full token balance - no fee estimation needed. For a
+   * native asset, a live fee estimate is required first (same constraint the
+   * existing fee preview already has), then the fee is subtracted from the
+   * spendable balance. This only pre-fills the amount field - the real fee
+   * and funding check are still recomputed from live chain state in
+   * openReview() below before anything is ever authorized.
+   */
+  const handleMaxSend = async () => {
+    if (maxSendBusy) return;
+    setMaxSendBusy(true);
+
+    try {
+      const currentAddress = await resolveCurrentAddress();
+
+      const balances = await BalanceService.getBalancesDetailed([
+        { symbol: asset.symbol, address: currentAddress },
+      ]);
+      const balanceResult = balances[asset.symbol];
+
+      if (!balanceResult || balanceResult.status !== 'OK' || !balanceResult.balance) {
+        Alert.alert('Balance Unavailable', `Unable to read a live ${asset.symbol} balance right now.`);
+        return;
+      }
+
+      if (asset.category === 'Token') {
+        // Fee is paid in the chain's native asset, not this token - the
+        // entire token balance is spendable.
+        setAmountAsset(balanceResult.balance.confirmed);
+        return;
+      }
+
+      if (!recipient.trim()) {
+        Alert.alert('Recipient Required', 'Enter a recipient address first so the live network fee can be estimated.');
+        return;
+      }
+
+      const decimals =
+        asset.symbol.toUpperCase() === 'ETH' || asset.family === 'EVM'
+          ? 18
+          : NATIVE_DECIMALS[asset.symbol.toUpperCase()] ?? 18;
+
+      const provider = ProviderFactory.getProvider(asset.symbol);
+      const [status, feeWei] = await Promise.all([
+        provider.getStatus(),
+        provider.estimateFee({
+          chain: resolveNetworkIdentifier(asset),
+          asset: asset.symbol,
+          from: currentAddress,
+          to: recipient,
+          amount: '0',
+        }),
+      ]);
+
+      const assetBalanceBaseUnits = AssetAmountService.decimalToBaseUnits(
+        balanceResult.balance.confirmed,
+        decimals
+      );
+
+      const funding = OfflineFundingValidationService.evaluate({
+        assetBalance: assetBalanceBaseUnits,
+        feeBalance: assetBalanceBaseUnits,
+        amount: 0n,
+        fee: feeWei,
+        assetReserve: 0n,
+        feeReserve: 0n,
+        sameFeeAsset: true,
+      });
+
+      if (funding.maxSend <= 0n) {
+        Alert.alert(
+          'Nothing Spendable',
+          `${asset.symbol} balance is not enough to cover the estimated network fee (${status.message}).`
+        );
+        return;
+      }
+
+      setAmountAsset(AssetAmountService.baseUnitsToDecimal(funding.maxSend, decimals));
+    } catch (error) {
+      Alert.alert(
+        'Max Send Unavailable',
+        error instanceof Error ? error.message : 'Unable to calculate the maximum sendable amount right now.'
+      );
+    } finally {
+      setMaxSendBusy(false);
+    }
+  };
+
   const openReview = async () => {
     if (!recipient.trim() || !amountAsset.trim()) {
       Alert.alert('Missing Info', `Enter recipient and ${asset.symbol} amount first.`);
@@ -199,14 +316,19 @@ export default function SendScreen() {
       // against every address this wallet has actually sent this asset to
       // before - advisory only, never blocks or substitutes the recipient.
       try {
-        const priorLifecycle = await TransactionLifecycleService.listAll();
+        const chain = resolveSupportedChain(asset.symbol);
+        const [priorLifecycle, trustedContacts] = await Promise.all([
+          TransactionLifecycleService.listAll(),
+          TrustedRecipientsService.list(chain),
+        ]);
         const priorRecipients = priorLifecycle
           .filter((record) => record.asset.toUpperCase() === asset.symbol.toUpperCase())
           .map((record) => record.to);
+        const knownRecipients = [...priorRecipients, ...trustedContacts.map((c) => c.address)];
         const isEvmAddress = asset.family === 'EVM' || asset.family === 'TOKEN';
 
         setRecipientPoisoningWarning(
-          RecipientSimilarityService.suspicious(recipient, priorRecipients, isEvmAddress)
+          RecipientSimilarityService.suspicious(recipient, knownRecipients, isEvmAddress)
         );
       } catch {
         // Advisory check only - never blocks review on failure.
@@ -371,6 +493,23 @@ export default function SendScreen() {
       );
       const reconciliation = broadcastResult.reconciliation;
 
+      // Broadcast genuinely succeeded (accepted by the network either way) -
+      // safe to remember the recipient now, never before this point.
+      if (
+        rememberRecipient &&
+        (reconciliation.status === 'CONFIRMED' || reconciliation.status === 'PENDING')
+      ) {
+        try {
+          await TrustedRecipientsService.add(
+            resolveSupportedChain(asset.symbol),
+            recipient,
+            `${asset.symbol} recipient`
+          );
+        } catch {
+          // Advisory convenience only - never let this fail the send flow.
+        }
+      }
+
       if (reconciliation.status === 'CONFIRMED') {
         await ActivityService.addActivity(
           'SEND_REVIEW',
@@ -458,6 +597,7 @@ export default function SendScreen() {
 
     setReviewOpen(false);
     setAcknowledged(false);
+    setRememberRecipient(false);
 
     try {
       const currentAddress = transactionIntent.from;
@@ -657,7 +797,18 @@ export default function SendScreen() {
               autoCapitalize="none"
             />
 
-            <Text style={styles.label}>Amount ({asset.symbol})</Text>
+            <View style={styles.amountLabelRow}>
+              <Text style={styles.label}>Amount ({asset.symbol})</Text>
+              <TouchableOpacity
+                onPress={() => void handleMaxSend()}
+                disabled={maxSendBusy}
+                style={styles.maxButton}
+                accessibilityRole="button"
+                accessibilityLabel={`Fill maximum spendable ${asset.symbol} amount`}
+              >
+                <Text style={styles.maxButtonText}>{maxSendBusy ? 'Calculating…' : 'MAX'}</Text>
+              </TouchableOpacity>
+            </View>
             <TextInput
               style={styles.amountInput}
               value={amountAsset}
@@ -669,7 +820,8 @@ export default function SendScreen() {
             />
 
             <Text style={styles.amountHelp}>
-              Enter the exact quantity of {asset.symbol} to send. This is the blockchain amount, not a USD value.
+              Enter the exact quantity of {asset.symbol} to send, or tap MAX to spend everything
+              above the live network fee. This is the blockchain amount, not a USD value.
             </Text>
 
             <Text style={styles.label}>Optional USD display value</Text>
@@ -904,6 +1056,20 @@ export default function SendScreen() {
                   and is not paid to Shogun Wallet.
                 </Text>
               </TouchableOpacity>
+
+              <TouchableOpacity
+                style={[styles.checkBox, rememberRecipient && styles.checkBoxActive]}
+                onPress={() => setRememberRecipient(!rememberRecipient)}
+                accessibilityRole="checkbox"
+                accessibilityState={{ checked: rememberRecipient }}
+                accessibilityLabel="Save this address as a trusted recipient for future address-poisoning checks."
+              >
+                <Text style={styles.checkText}>
+                  {rememberRecipient ? '✓ ' : ''}
+                  Remember this address as a trusted {asset.symbol} recipient (encrypted,
+                  stored only on this device).
+                </Text>
+              </TouchableOpacity>
               </ScrollView>
 
               <Ron1nButton
@@ -1025,6 +1191,23 @@ const styles = StyleSheet.create({
     fontFamily: Ron1nMonospace.fontFamily,
     fontSize: 14,
     minHeight: 50,
+  },
+  amountLabelRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  maxButton: {
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 999,
+    backgroundColor: 'rgba(255,255,255,0.06)',
+  },
+  maxButtonText: {
+    color: Ron1nColors.white,
+    fontSize: 10,
+    fontWeight: '700',
+    letterSpacing: 0.5,
   },
   amountInput: {
     borderRadius: Ron1nRadii.card,
