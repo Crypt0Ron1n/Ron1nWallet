@@ -35,6 +35,13 @@ export type ShogunIdentityRecord = {
    * transaction history actually shows.
    */
   linkedIdentityId?: string;
+  /**
+   * Private, user-chosen label for this specific address (e.g. "Exchange
+   * deposit"). Encrypted at rest along with the rest of the record - never
+   * published anywhere, never sent to any provider, purely local metadata
+   * for the owner's own reference.
+   */
+  label?: string;
 };
 
 // Legacy plaintext storage (pre-encryption). Never written to again, and
@@ -375,6 +382,33 @@ export class IdentityRegistryService {
         ...(extra ? extra(current) : null),
         lifecycle,
       };
+
+      records[index] = updated;
+      await writeAll(records);
+      return updated;
+    });
+  }
+
+  /**
+   * Sets or clears this address's private label. Empty/whitespace-only
+   * input clears the label rather than storing an empty string.
+   */
+  static async setLabel(
+    identityId: string,
+    label: string
+  ): Promise<ShogunIdentityRecord | null> {
+    return mutate(async () => {
+      const records = await readAll();
+      const index = records.findIndex((record) => record.identityId === identityId);
+      if (index < 0) return null;
+
+      const trimmed = label.trim();
+      const updated: ShogunIdentityRecord = { ...records[index] };
+      if (trimmed) {
+        updated.label = trimmed;
+      } else {
+        delete updated.label;
+      }
 
       records[index] = updated;
       await writeAll(records);

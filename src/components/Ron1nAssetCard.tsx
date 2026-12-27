@@ -3,6 +3,7 @@ import { Image, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 
 import Ron1nPressable from './Ron1nPressable';
+import Ron1nSkeleton from './Ron1nSkeleton';
 import { Ron1nColors, Ron1nMonospace, Ron1nTypography } from '../theme/ron1nTheme';
 import { getAssetVisual } from '../config/assetVisuals';
 
@@ -18,6 +19,10 @@ type Props = {
   onPress: () => void;
   onRotatePress?: () => void;
   needsRotation?: boolean;
+  /** True while a sync is actively fetching this asset's balance for the
+   * first time - shows a loading skeleton instead of the "—" placeholder
+   * so "no data yet" reads differently from "fetching now". */
+  isLoading?: boolean;
 };
 
 /**
@@ -38,6 +43,7 @@ export default function Ron1nAssetCard({
   onPress,
   onRotatePress,
   needsRotation,
+  isLoading,
 }: Props) {
   const visual = getAssetVisual(symbol);
   const cardAccent = accent ?? visual.accent;
@@ -68,7 +74,11 @@ export default function Ron1nAssetCard({
       </View>
 
       <View style={styles.right}>
-        <Text style={styles.balance} numberOfLines={1}>{balanceText}</Text>
+        {isLoading && balance === undefined ? (
+          <Ron1nSkeleton width={56} height={14} style={styles.balanceSkeleton} />
+        ) : (
+          <Text style={styles.balance} numberOfLines={1}>{balanceText}</Text>
+        )}
         <Text style={styles.symbol}>{symbol}</Text>
       </View>
 
@@ -76,6 +86,7 @@ export default function Ron1nAssetCard({
         <Ron1nPressable
           style={styles.rotateButton}
           onPress={onRotatePress}
+          hitSlop={8}
           accessibilityRole="button"
           accessibilityLabel={`Rotate ${symbol} address`}
           accessibilityHint="Funds received - rotation recommended, network fee applies"
@@ -145,6 +156,9 @@ const styles = StyleSheet.create({
     fontSize: 15,
     fontWeight: '600',
     fontVariant: ['tabular-nums'],
+  },
+  balanceSkeleton: {
+    marginBottom: 2,
   },
   symbol: {
     color: Ron1nColors.muted,

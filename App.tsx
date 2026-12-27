@@ -17,6 +17,7 @@ import SendScreen from './src/screens/SendScreen';
 import SettingsScreen from './src/screens/SettingsScreen';
 import WalletScreen from './src/screens/WalletScreen';
 import AssetProtectionScreen from './src/screens/AssetProtectionScreen';
+import ReleaseDiagnosticsScreen from './src/screens/ReleaseDiagnosticsScreen';
 import SyndicateScreen from './src/screens/SyndicateScreen';
 import SwapScreen from './src/screens/SwapScreen';
 import Ron1nTabBar from './src/components/Ron1nTabBar';
@@ -207,6 +208,7 @@ function AppTabs({ initialRouteName }: { initialRouteName: string }) {
       <Tab.Screen name="Assets" component={AssetsScreen} />
       <Tab.Screen name="Security" component={SecurityScreen} />
       <Tab.Screen name="AssetProtection" component={AssetProtectionScreen} />
+      <Tab.Screen name="ReleaseDiagnostics" component={ReleaseDiagnosticsScreen} />
       <Tab.Screen name="Activity" component={ActivityScreen} />
       <Tab.Screen name="Settings" component={SettingsScreen} options={{ animation: 'none' }} />
       <Tab.Screen name="Disclosures" component={DisclosuresScreen} />

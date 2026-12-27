@@ -1,19 +1,27 @@
 import { useRon1nReducedMotion } from '../hooks/useRon1nMotion';
-import React from 'react';
-import { Modal, View, Text, ScrollView, StyleSheet, Share, Alert } from 'react-native';
+import React, { useEffect, useState } from 'react';
+import { Modal, View, Text, ScrollView, StyleSheet, Share, Alert, TextInput } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import QRCode from 'react-native-qrcode-svg';
 import * as Clipboard from 'expo-clipboard';
 import { LinearGradient } from 'expo-linear-gradient';
+import { Ionicons } from '@expo/vector-icons';
 
 import Ron1nButton from './Ron1nButton';
+import Ron1nPressable from './Ron1nPressable';
 import Ron1nStatusBadge from './Ron1nStatusBadge';
 import { Ron1nColors, Ron1nGlass, Ron1nMonospace, Ron1nRadii, Ron1nSpacing, Ron1nTypography } from '../theme/ron1nTheme';
+import { IdentityRegistryService } from '../services/identity/IdentityRegistryService';
 
 export type AssetInfo = {
   symbol: string;
   name: string;
   address: string;
+  /** Identity registry id for this receive address, if known. Enables the
+   * private label editor below - omitted, the editor is simply not shown. */
+  identityId?: string;
+  /** Pre-loaded label, if the caller already has it. */
+  label?: string;
 };
 
 interface ReceiveModalProps {
@@ -32,7 +40,36 @@ interface ReceiveModalProps {
  */
 export default function ReceiveModal({ visible, onClose, asset, onRotatePress }: ReceiveModalProps) {
   const reduceMotion = useRon1nReducedMotion();
+  const [label, setLabel] = useState<string | undefined>(asset?.label);
+  const [isEditingLabel, setIsEditingLabel] = useState(false);
+  const [labelDraft, setLabelDraft] = useState('');
+  const [savingLabel, setSavingLabel] = useState(false);
+
+  useEffect(() => {
+    setLabel(asset?.label);
+    setIsEditingLabel(false);
+  }, [asset?.identityId, asset?.label]);
+
   if (!asset) return null;
+
+  const handleStartEditLabel = () => {
+    setLabelDraft(label ?? '');
+    setIsEditingLabel(true);
+  };
+
+  const handleSaveLabel = async () => {
+    if (!asset.identityId) return;
+    setSavingLabel(true);
+    try {
+      const updated = await IdentityRegistryService.setLabel(asset.identityId, labelDraft);
+      setLabel(updated?.label);
+      setIsEditingLabel(false);
+    } catch {
+      Alert.alert('Label not saved', 'Could not save this label. Try again.');
+    } finally {
+      setSavingLabel(false);
+    }
+  };
 
   const handleCopyAddress = async () => {
     try {
@@ -104,6 +141,55 @@ export default function ReceiveModal({ visible, onClose, asset, onRotatePress }:
               <Text style={styles.identityLabel}>RECEIVE IDENTITY</Text>
               <Text style={styles.identityValue}>Public on {asset.name}'s blockchain.</Text>
             </View>
+
+            {asset.identityId ? (
+              <View style={styles.labelSection}>
+                <Text style={styles.identityLabel}>PRIVATE LABEL</Text>
+                {isEditingLabel ? (
+                  <View style={styles.labelEditRow}>
+                    <TextInput
+                      value={labelDraft}
+                      onChangeText={setLabelDraft}
+                      placeholder="e.g. Exchange deposit"
+                      placeholderTextColor={Ron1nColors.muted}
+                      style={styles.labelInput}
+                      autoFocus
+                      maxLength={40}
+                      accessibilityLabel="Private label for this address"
+                      editable={!savingLabel}
+                    />
+                    <Ron1nButton
+                      label="SAVE"
+                      variant="primary"
+                      fullWidth={false}
+                      busy={savingLabel}
+                      onPress={() => void handleSaveLabel()}
+                      accessibilityHint="Saves this private label, stored encrypted on this device only"
+                    />
+                  </View>
+                ) : (
+                  <View
+                    style={styles.labelDisplayRow}
+                    accessible
+                    accessibilityRole="button"
+                    accessibilityLabel={label ? `Private label: ${label}. Edit label` : 'Add a private label'}
+                  >
+                    <Text style={styles.labelValue} numberOfLines={1}>
+                      {label ?? 'Not labeled — visible only to you'}
+                    </Text>
+                    <Ron1nPressable
+                      onPress={handleStartEditLabel}
+                      hitSlop={12}
+                      style={styles.labelEditTarget}
+                      accessibilityRole="button"
+                      accessibilityLabel="Edit private label"
+                    >
+                      <Ionicons name="pencil-outline" size={16} color={Ron1nColors.gray} />
+                    </Ron1nPressable>
+                  </View>
+                )}
+              </View>
+            ) : null}
 
             {asset.symbol.toUpperCase() === 'ETH' && (
               <View style={styles.rotationNotice}>
@@ -251,6 +337,43 @@ const styles = StyleSheet.create({
   identityValue: {
     ...Ron1nTypography.bodySecondary,
     color: Ron1nColors.white,
+  },
+  labelSection: {
+    width: '100%',
+    marginBottom: Ron1nSpacing.lg,
+  },
+  labelDisplayRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Ron1nSpacing.xs,
+  },
+  labelValue: {
+    ...Ron1nTypography.bodySecondary,
+    color: Ron1nColors.white,
+    flexShrink: 1,
+  },
+  labelEditRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Ron1nSpacing.sm,
+  },
+  labelEditTarget: {
+    padding: Ron1nSpacing.xs,
+    minWidth: 32,
+    minHeight: 32,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  labelInput: {
+    flex: 1,
+    backgroundColor: 'rgba(255,255,255,0.04)',
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: 'rgba(255,255,255,0.1)',
+    borderRadius: Ron1nRadii.sm,
+    paddingHorizontal: Ron1nSpacing.sm,
+    paddingVertical: Ron1nSpacing.xs,
+    color: Ron1nColors.white,
+    fontSize: 14,
   },
   rotationNotice: {
     width: '100%',

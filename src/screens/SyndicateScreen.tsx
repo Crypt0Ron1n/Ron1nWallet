@@ -11,6 +11,7 @@ import Ron1nScreenHeader from '../components/Ron1nScreenHeader';
 import Ron1nStatusBadge from '../components/Ron1nStatusBadge';
 import Ron1nEmptyState from '../components/Ron1nEmptyState';
 import Ron1nButton from '../components/Ron1nButton';
+import Ron1nSyndicateSocialLinks from '../components/Ron1nSyndicateSocialLinks';
 import Ron1nSparkline from '../components/Ron1nSparkline';
 import Ron1nCandlestick from '../components/Ron1nCandlestick';
 import type { Candle } from '../utils/candlestickMath';
@@ -413,6 +414,8 @@ export default function SyndicateScreen() {
         <View style={styles.footerButton}>
           <Ron1nButton label="OPEN SHOGUN WALLET" variant="secondary" icon="wallet-outline" onPress={openWallet} />
         </View>
+
+        <Ron1nSyndicateSocialLinks />
     </Ron1nScreen>
   );
 }

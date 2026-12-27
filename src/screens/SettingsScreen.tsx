@@ -10,6 +10,7 @@ import {
 } from 'react-native';
 import * as LocalAuthentication from 'expo-local-authentication';
 import * as Updates from 'expo-updates';
+import { useNavigation } from '@react-navigation/native';
 
 import Ron1nCard from '../components/Ron1nCard';
 import Ron1nScreen from '../components/Ron1nScreen';
@@ -18,6 +19,7 @@ import { ActivityService } from '../services/transactions/ActivityService';
 import { ChainActivityCacheService } from '../services/transactions/ChainActivityCacheService';
 import { AddressRotationPrepService } from '../services/security/AddressRotationPrepService';
 import { PrivacyModeService } from '../services/PrivacyModeService';
+import { NotificationPrivacyService } from '../services/NotificationPrivacyService';
 import { ScreenProtectionService } from '../services/ScreenProtectionService';
 import { VaultSessionLockService } from '../services/security/VaultSessionLockService';
 import { SecurityPolicyService } from '../services/SecurityPolicyService';
@@ -38,9 +40,11 @@ const STARTUP_OPTIONS: { value: StartupDestination; label: string }[] = [
 ];
 
 export default function SettingsScreen() {
+  const navigation = useNavigation<any>();
   const [mode, setMode] = useState<SettingsMode>('settings');
   const [privacyMode, setPrivacyMode] = useState(true);
   const [screenProtection, setScreenProtection] = useState(true);
+  const [concealNotifications, setConcealNotifications] = useState(true);
   const [vaultSessionLock, setVaultSessionLock] = useState(false);
   const [hasVault, setHasVault] = useState(false);
   const [recoveryPhrase, setRecoveryPhrase] = useState('');
@@ -76,6 +80,7 @@ export default function SettingsScreen() {
         rotationRecords,
         activities,
         startup,
+        concealNotif,
       ] = await Promise.all([
         PrivacyModeService.isEnabled(),
         ScreenProtectionService.isEnabled(),
@@ -85,6 +90,7 @@ export default function SettingsScreen() {
         AddressRotationPrepService.getAll(),
         ActivityService.getActivities(),
         StartupPreferenceService.getStartupDestination(),
+        NotificationPrivacyService.isConcealEnabled(),
       ]);
 
       setPrivacyMode(enabled);
@@ -95,6 +101,7 @@ export default function SettingsScreen() {
       setRotationPrepCount(rotationRecords.length);
       setActivityCount(activities.length);
       setStartupDestination(startup);
+      setConcealNotifications(concealNotif);
     } catch (error) {
       console.error('Failed to load settings:', error);
       setPrivacyMode(true);
@@ -105,6 +112,7 @@ export default function SettingsScreen() {
       setRotationPrepCount(0);
       setActivityCount(0);
       setStartupDestination('SYNDICATE');
+      setConcealNotifications(true);
     }
   };
 
@@ -157,6 +165,15 @@ export default function SettingsScreen() {
       await load();
     } catch (error) {
       Alert.alert('Error', 'Unable to update Privacy Mode.');
+    }
+  };
+
+  const toggleConcealNotifications = async (value: boolean) => {
+    try {
+      await NotificationPrivacyService.setConcealEnabled(value);
+      setConcealNotifications(value);
+    } catch (error) {
+      Alert.alert('Error', 'Unable to update notification privacy.');
     }
   };
 
@@ -620,6 +637,26 @@ export default function SettingsScreen() {
           </View>
         </Ron1nCard>
 
+        <Ron1nCard>
+          <View style={styles.settingRow}>
+            <View style={styles.settingCopy}>
+              <Text style={styles.settingTitle}>Conceal Notification Previews</Text>
+              <Text style={styles.body}>
+                Hide balances, amounts, and addresses from notification previews.
+                Shogun Wallet does not send notifications of its own today; this
+                controls how any future alert is shown on your lock screen.
+              </Text>
+            </View>
+
+            <Switch
+              value={concealNotifications}
+              onValueChange={toggleConcealNotifications}
+              trackColor={{ false: Ron1nColors.border, true: `${Ron1nColors.green}66` }}
+              thumbColor={concealNotifications ? Ron1nColors.green : Ron1nColors.muted}
+            />
+          </View>
+        </Ron1nCard>
+
         <CategoryLabel label="SECURITY" />
 
         <Ron1nCard>
@@ -712,6 +749,23 @@ export default function SettingsScreen() {
             label="Screen Protection"
             value={screenProtection ? 'Enabled' : 'Disabled'}
           />
+        </Ron1nCard>
+
+        <Ron1nCard>
+          <Text style={styles.sectionTitle}>RELEASE DIAGNOSTICS</Text>
+          <Text style={styles.body}>
+            See exactly which chains are receive-ready vs. send-ready today, and what
+            remains before each one is cleared for production.
+          </Text>
+
+          <TouchableOpacity
+            onPress={() => navigation.navigate('ReleaseDiagnostics')}
+            style={styles.actionButton}
+            accessibilityRole="button"
+            accessibilityLabel="Open release diagnostics"
+          >
+            <Text style={styles.actionText}>VIEW RELEASE DIAGNOSTICS</Text>
+          </TouchableOpacity>
         </Ron1nCard>
 
         <Ron1nCard>

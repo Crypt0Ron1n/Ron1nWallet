@@ -1,4 +1,4 @@
-﻿import React, { useCallback, useEffect, useRef, useState } from 'react';
+﻿import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
@@ -13,14 +13,17 @@ import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import { LinearGradient } from 'expo-linear-gradient';
 import * as Clipboard from 'expo-clipboard';
+import * as Haptics from 'expo-haptics';
 
 import ManualSyncConsentModal from '../components/ManualSyncConsentModal';
 import { PrivacyModeService } from '../services/PrivacyModeService';
+import { PortfolioCacheService } from '../services/PortfolioCacheService';
 import { PriceService } from '../services/PriceService';
 import ReceiveModal, { type AssetInfo } from '../components/ReceiveModal';
 import KeyRotationModal from '../components/KeyRotationModal';
 import Ron1nAssetCard from '../components/Ron1nAssetCard';
 import Ron1nAnimatedBalance from '../components/Ron1nAnimatedBalance';
+import Ron1nButton from '../components/Ron1nButton';
 import Ron1nCard from '../components/Ron1nCard';
 import Ron1nScreen from '../components/Ron1nScreen';
 import Ron1nEmptyState from '../components/Ron1nEmptyState';
@@ -84,15 +87,65 @@ export default function WalletScreen() {
   );
   const [totalBalanceUsd, setTotalBalanceUsd] = useState<number | null>(null);
   const [unpricedAssetCount, setUnpricedAssetCount] = useState(0);
+  const [portfolioCachedAt, setPortfolioCachedAt] = useState<string | null>(null);
 
   const autoSyncedRef = useRef(false);
   const lastSyncAtRef = useRef(0);
   const AUTO_SYNC_MIN_INTERVAL_MS = 60_000;
+  const STALE_AFTER_MS = 5 * 60_000;
+
+  // Drives the relative "Synced 3m ago" label without triggering any
+  // network activity - purely a local clock tick, never a sync trigger.
+  const [clockTick, setClockTick] = useState(0);
+  useEffect(() => {
+    const id = setInterval(() => setClockTick((t) => t + 1), 30_000);
+    return () => clearInterval(id);
+  }, []);
+
+  const syncFreshness = useMemo<'hidden' | 'never' | 'live' | 'stale' | 'partial' | 'cached'>(() => {
+    void clockTick;
+    if (privacyMode) return 'hidden';
+    if (!lastSyncedAt) return portfolioCachedAt ? 'cached' : 'never';
+    if (syncIssues.length > 0) return 'partial';
+    const age = Date.now() - new Date(lastSyncedAt).getTime();
+    return age > STALE_AFTER_MS ? 'stale' : 'live';
+  }, [privacyMode, lastSyncedAt, syncIssues, clockTick, STALE_AFTER_MS, portfolioCachedAt]);
+
+  const syncFreshnessLabel = useMemo(() => {
+    if (isSyncing) return 'Syncing';
+    switch (syncFreshness) {
+      case 'hidden':
+        return 'Sync';
+      case 'never':
+        return 'Sync';
+      case 'live':
+        return 'Live';
+      case 'stale': {
+        const minutes = Math.round((Date.now() - new Date(lastSyncedAt!).getTime()) / 60_000);
+        return `Synced ${minutes}m ago`;
+      }
+      case 'partial':
+        return 'Partial sync';
+      case 'cached':
+        return 'Offline — cached';
+      default:
+        return 'Sync';
+    }
+  }, [isSyncing, syncFreshness, lastSyncedAt]);
 
   useEffect(() => {
     void (async () => {
       const enabled = await PrivacyModeService.isEnabled();
       setPrivacyMode(enabled);
+
+      if (!enabled) {
+        const cached = await PortfolioCacheService.load();
+        if (cached) {
+          setBalances(cached.balances);
+          setPortfolioCachedAt(cached.cachedAt);
+        }
+      }
+
       await loadWalletAssets();
     })();
   }, []);
@@ -162,8 +215,16 @@ export default function WalletScreen() {
 
       setTotalBalanceUsd(total);
       setUnpricedAssetCount(unpriced);
+
+      // Only persist a cache snapshot once a real sync has populated these
+      // balances this session - otherwise a cache-seeded initial render
+      // would just rewrite the same snapshot it was loaded from.
+      if (lastSyncedAt) {
+        setPortfolioCachedAt(null);
+        await PortfolioCacheService.save(balances, prices);
+      }
     })();
-  }, [balances]);
+  }, [balances, lastSyncedAt]);
 
   const loadWalletAssets = async () => {
     try {
@@ -260,6 +321,8 @@ export default function WalletScreen() {
   };
 
   const togglePrivacyMode = () => {
+    void Haptics.selectionAsync().catch(() => {});
+
     if (privacyMode) {
       // Turning privacy mode OFF means the wallet will start auto-syncing
       // public-chain data. That's the one moment that deserves a heads-up.
@@ -292,6 +355,7 @@ export default function WalletScreen() {
       return;
     }
 
+    void Haptics.selectionAsync().catch(() => {});
     void performSync({ silent: false });
   };
 
@@ -440,15 +504,21 @@ export default function WalletScreen() {
           ? await IdentityRegistryService.findActive('primary', 'EVM', 'SPEND')
           : null;
 
-      const receiveAddress = activeSpendIdentity
-        ? activeSpendIdentity.address
-        : (
-            await ReceiveIdentityService.getOrCreateIngressIdentity(
-              'primary',
-              chain,
-              0
-            )
-          ).address.address;
+      let receiveAddress: string;
+      let receiveIdentityId: string | undefined;
+
+      if (activeSpendIdentity) {
+        receiveAddress = activeSpendIdentity.address;
+        receiveIdentityId = activeSpendIdentity.identityId;
+      } else {
+        const ingress = await ReceiveIdentityService.getOrCreateIngressIdentity(
+          'primary',
+          chain,
+          0
+        );
+        receiveAddress = ingress.address.address;
+        receiveIdentityId = ingress.identity.identityId;
+      }
 
       await ActivityService.addActivity(
         'RECEIVE_VIEW',
@@ -460,6 +530,7 @@ export default function WalletScreen() {
         symbol: asset.symbol,
         name: asset.name,
         address: receiveAddress,
+        identityId: receiveIdentityId,
       });
 
       setReceiveModalVisible(true);
@@ -513,7 +584,10 @@ export default function WalletScreen() {
 
         {syncIssues.length === 0 ? (
           <View style={styles.syncGoodRow}>
-            <Ron1nStatusBadge tone="success" label="ALL PROVIDERS OK" />
+            <Ron1nStatusBadge
+              tone={syncFreshness === 'stale' ? 'warning' : 'success'}
+              label={syncFreshness === 'stale' ? 'STALE — TAP SYNC TO REFRESH' : 'ALL PROVIDERS OK'}
+            />
           </View>
         ) : (
           <View style={styles.issueList}>
@@ -526,6 +600,17 @@ export default function WalletScreen() {
                 <Text style={styles.issueText}>{issue.message}</Text>
               </View>
             ))}
+
+            <View style={styles.retrySyncButton}>
+              <Ron1nButton
+                label={isSyncing ? 'RETRYING…' : 'RETRY SYNC'}
+                variant="outline"
+                fullWidth={false}
+                busy={isSyncing}
+                onPress={requestManualSync}
+                accessibilityHint="Retries syncing the assets that failed above"
+              />
+            </View>
           </View>
         )}
       </Ron1nCard>
@@ -580,6 +665,7 @@ export default function WalletScreen() {
                 accessibilityLabel="Refresh wallet"
                 style={styles.iconButton}
                 activeOpacity={0.75}
+                hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
               >
                 <Ionicons name="refresh-outline" size={18} color={Ron1nColors.white} />
               </TouchableOpacity>
@@ -590,6 +676,7 @@ export default function WalletScreen() {
                 accessibilityLabel="Open settings"
                 style={styles.iconButton}
                 activeOpacity={0.75}
+                hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
               >
                 <Ionicons name="settings-outline" size={18} color={Ron1nColors.white} />
               </TouchableOpacity>
@@ -633,9 +720,15 @@ export default function WalletScreen() {
                 ? 'Balances hidden while Privacy Mode is on'
                 : totalBalanceUsd === null
                   ? 'Syncing your balances…'
-                  : unpricedAssetCount > 0
-                    ? `${assets.length} assets · ${unpricedAssetCount} not priced yet`
-                    : `${assets.length} assets · held locally, self-custody`}
+                  : syncFreshness === 'cached'
+                    ? `${assets.length} assets · showing cached balances, tap Sync to refresh`
+                    : syncFreshness === 'partial'
+                      ? `${assets.length} assets · last good sync, some providers unreachable`
+                      : syncFreshness === 'stale'
+                        ? `${assets.length} assets · ${syncFreshnessLabel.toLowerCase()}`
+                        : unpricedAssetCount > 0
+                          ? `${assets.length} assets · ${unpricedAssetCount} not priced yet`
+                          : `${assets.length} assets · held locally, self-custody`}
             </Text>
 
             {assets[0] ? (
@@ -702,11 +795,17 @@ export default function WalletScreen() {
               disabled={privacyMode || isSyncing || assets.length === 0}
               style={styles.syncLink}
               activeOpacity={0.75}
+              accessibilityRole="button"
+              accessibilityLabel={`Sync status: ${syncFreshnessLabel}`}
+              accessibilityHint="Syncs balances and activity from the public blockchain"
             >
-              <Ionicons
-                name="sync-outline"
-                size={13}
-                color={privacyMode || isSyncing || assets.length === 0 ? Ron1nColors.disabled : Ron1nColors.muted}
+              <View
+                style={[
+                  styles.syncDot,
+                  syncFreshness === 'live' && styles.syncDotLive,
+                  (syncFreshness === 'partial' || syncFreshness === 'stale' || syncFreshness === 'cached') &&
+                    styles.syncDotStale,
+                ]}
               />
               <Text
                 style={[
@@ -714,7 +813,7 @@ export default function WalletScreen() {
                   (privacyMode || isSyncing || assets.length === 0) && styles.syncLinkTextDisabled,
                 ]}
               >
-                {isSyncing ? 'Syncing' : 'Sync'}
+                {syncFreshnessLabel}
               </Text>
             </TouchableOpacity>
           </View>
@@ -751,6 +850,7 @@ export default function WalletScreen() {
                     onPress={() => void openReceive(item)}
                     onRotatePress={() => void openRotation(item)}
                     needsRotation={item.symbol.toUpperCase() === 'ETH' && rotationNeeded}
+                    isLoading={isSyncing}
                   />
                 );
               })}
@@ -954,6 +1054,18 @@ const styles = StyleSheet.create({
   syncLinkTextDisabled: {
     color: Ron1nColors.disabled,
   },
+  syncDot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+    backgroundColor: Ron1nColors.disabled,
+  },
+  syncDotLive: {
+    backgroundColor: Ron1nColors.green,
+  },
+  syncDotStale: {
+    backgroundColor: Ron1nColors.gold,
+  },
   assetList: {
     paddingBottom: 4,
   },
@@ -973,6 +1085,10 @@ const styles = StyleSheet.create({
   issueList: {
     gap: Ron1nSpacing.sm,
     marginTop: Ron1nSpacing.md,
+  },
+  retrySyncButton: {
+    alignSelf: 'flex-start',
+    marginTop: Ron1nSpacing.xs,
   },
   issueRow: {
     borderRadius: 14,
